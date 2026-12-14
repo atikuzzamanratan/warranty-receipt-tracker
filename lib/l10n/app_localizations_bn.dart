@@ -460,7 +460,21 @@ class AppLocalizationsBn extends AppLocalizations {
   String get sectionNotes => 'নোট';
 
   @override
+  String get sectionProductPhotos => 'প্রোডাক্টের ছবি';
+
+  @override
   String get sectionAttachments => 'ছবি ও রিসিপ্ট';
+
+  @override
+  String get attachmentAddProductPhoto => 'প্রোডাক্টের ছবি যোগ';
+
+  @override
+  String attachmentProductPhotoLimit(int max) {
+    return 'সর্বোচ্চ $maxটা প্রোডাক্ট ছবি রাখা যায়।';
+  }
+
+  @override
+  String get productPhotosEmpty => 'এখনো কোনো প্রোডাক্ট ছবি নেই।';
 
   @override
   String get fieldName => 'জিনিসের নাম';
@@ -650,8 +664,7 @@ class AppLocalizationsBn extends AppLocalizations {
   String get optionalLabel => 'অপশনাল';
 
   @override
-  String get attachmentsEmpty =>
-      'এখনো কোনো ছবি নেই। রিসিপ্ট বা ওয়ারেন্টি কার্ড অ্যাড করুন।';
+  String get attachmentsEmpty => 'এখনো কোনো রিসিপ্ট/ওয়ারেন্টি ছবি নেই।';
 
   @override
   String get attachmentsAfterSave =>

@@ -117,6 +117,9 @@ class ProductsController extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Soft cap for showcase product photos (receipts / warranty cards are separate).
+  static const int maxProductPhotos = 3;
+
   Future<Attachment> addAttachmentFromFile({
     required String productId,
     required String sourcePath,
@@ -124,9 +127,20 @@ class ProductsController extends ChangeNotifier {
     String? displayName,
     String? mimeType,
   }) async {
+    final product = await getProduct(productId);
+    if (kind == AttachmentKind.productPhoto) {
+      final photoCount =
+          product?.attachments
+              .where((a) => a.kind == AttachmentKind.productPhoto)
+              .length ??
+          0;
+      if (photoCount >= maxProductPhotos) {
+        throw StateError('Product photo limit reached ($maxProductPhotos)');
+      }
+    }
+
     final entitlements = _entitlements;
     if (entitlements != null) {
-      final product = await getProduct(productId);
       final count = product?.attachments.length ?? 0;
       entitlements.ensureCanAddAttachment(count);
     }

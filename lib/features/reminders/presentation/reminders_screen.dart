@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
@@ -81,8 +83,14 @@ class _RemindersScreenState extends State<RemindersScreen>
   }
 
   void _reload() {
+    unawaited(_refresh());
+  }
+
+  Future<void> _refresh() async {
     if (!mounted) return;
-    setState(() => _future = _load());
+    final next = _load();
+    setState(() => _future = next);
+    await next;
   }
 
   Future<_RemindersView> _load() async {
@@ -190,9 +198,12 @@ class _RemindersScreenState extends State<RemindersScreen>
                     _ReminderSection(title: null, items: filtered),
                 ];
 
-          return ListView(
-            padding: ScreenInsets.scroll(context: context),
-            children: [
+          return RefreshIndicator(
+            onRefresh: _refresh,
+            child: ListView(
+              physics: const AlwaysScrollableScrollPhysics(),
+              padding: ScreenInsets.scroll(context: context),
+              children: [
               if (view.permission != ReminderPermissionStatus.granted &&
                   view.permission != ReminderPermissionStatus.unsupported) ...[
                 Card(
@@ -291,6 +302,7 @@ class _RemindersScreenState extends State<RemindersScreen>
                   ];
                 }),
             ],
+            ),
           );
         },
       ),

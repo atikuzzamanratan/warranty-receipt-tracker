@@ -461,7 +461,21 @@ class AppLocalizationsEn extends AppLocalizations {
   String get sectionNotes => 'Notes';
 
   @override
+  String get sectionProductPhotos => 'Product photos';
+
+  @override
   String get sectionAttachments => 'Photos & receipts';
+
+  @override
+  String get attachmentAddProductPhoto => 'Add product photo';
+
+  @override
+  String attachmentProductPhotoLimit(int max) {
+    return 'You can add up to $max product photos.';
+  }
+
+  @override
+  String get productPhotosEmpty => 'No product photos yet.';
 
   @override
   String get fieldName => 'Item name';
@@ -652,8 +666,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get optionalLabel => 'optional';
 
   @override
-  String get attachmentsEmpty =>
-      'No photos yet. Add a receipt or warranty card.';
+  String get attachmentsEmpty => 'No receipt or warranty photos yet.';
 
   @override
   String get attachmentsAfterSave =>

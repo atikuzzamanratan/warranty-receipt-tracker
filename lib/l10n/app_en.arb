@@ -193,7 +193,16 @@
   "sectionWarranty": "Warranty",
   "sectionReminders": "Reminders",
   "sectionNotes": "Notes",
+  "sectionProductPhotos": "Product photos",
   "sectionAttachments": "Photos & receipts",
+  "attachmentAddProductPhoto": "Add product photo",
+  "attachmentProductPhotoLimit": "You can add up to {max} product photos.",
+  "@attachmentProductPhotoLimit": {
+    "placeholders": {
+      "max": { "type": "int" }
+    }
+  },
+  "productPhotosEmpty": "No product photos yet.",
   "fieldName": "Item name",
   "fieldCategory": "Category",
   "fieldBrand": "Brand",
@@ -269,7 +278,7 @@
   "settingsLanguageEnglish": "English",
   "settingsLanguageBangla": "Bangla",
   "optionalLabel": "optional",
-  "attachmentsEmpty": "No photos yet. Add a receipt or warranty card.",
+  "attachmentsEmpty": "No receipt or warranty photos yet.",
   "attachmentsAfterSave": "After you save, open the item to add receipt photos.",
   "attachmentAddReceipt": "Add receipt photo",
   "attachmentAddWarrantyCard": "Add warranty card",

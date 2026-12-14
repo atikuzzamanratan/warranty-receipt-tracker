@@ -13,6 +13,7 @@ import '../application/products_controller.dart';
 import '../domain/product.dart';
 import 'attachment_section.dart';
 import 'product_l10n.dart';
+import 'product_photos_section.dart';
 import 'product_share.dart';
 import 'warranty_status_chip.dart';
 
@@ -199,6 +200,12 @@ class _ProductDetailsScreenState extends State<ProductDetailsScreen> {
             return ListView(
               padding: ScreenInsets.scroll(context: context),
               children: [
+                ProductPhotosSection(
+                  productId: product.id,
+                  attachments: product.attachments,
+                  largeGallery: true,
+                ),
+                const SizedBox(height: 16),
                 Text(
                   product.name,
                   style: Theme.of(context).textTheme.headlineSmall,

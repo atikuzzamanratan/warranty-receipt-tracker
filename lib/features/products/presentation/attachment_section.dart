@@ -25,9 +25,15 @@ class AttachmentSection extends StatelessWidget {
   final List<Attachment> attachments;
   final bool readOnly;
 
+  /// Receipt / warranty docs only — product showcase photos use [ProductPhotosSection].
+  List<Attachment> get _docs => attachments
+      .where((a) => a.kind != AttachmentKind.productPhoto)
+      .toList(growable: false);
+
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
+    final docs = _docs;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -37,18 +43,18 @@ class AttachmentSection extends StatelessWidget {
           style: Theme.of(context).textTheme.titleMedium,
         ),
         const SizedBox(height: 8),
-        if (attachments.isEmpty)
+        if (docs.isEmpty)
           Text(l10n.attachmentsEmpty)
         else
           SizedBox(
             height: 120,
             child: ListView.separated(
               scrollDirection: Axis.horizontal,
-              itemCount: attachments.length,
+              itemCount: docs.length,
               separatorBuilder: (_, _) => const SizedBox(width: 8),
               itemBuilder: (context, index) {
                 return _AttachmentThumb(
-                  attachment: attachments[index],
+                  attachment: docs[index],
                   readOnly: readOnly,
                 );
               },

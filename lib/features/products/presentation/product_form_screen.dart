@@ -18,11 +18,13 @@ import '../../warranties/domain/warranty_duration_unit.dart';
 import '../../warranties/domain/warranty_input.dart';
 import '../../warranties/domain/warranty_mode.dart';
 import '../../warranties/domain/warranty_validator.dart';
+import '../application/products_controller.dart';
 import '../domain/category.dart';
 import '../domain/product.dart';
 import 'attachment_section.dart';
 import 'category_icons.dart';
 import 'product_l10n.dart';
+import 'product_photos_section.dart';
 
 class ProductFormScreen extends StatefulWidget {
   const ProductFormScreen({this.productId, super.key});
@@ -65,11 +67,32 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
   bool _dirty = false;
   Product? _existing;
   String? _loadError;
+  ProductsController? _products;
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) => _bootstrap());
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final products = AppScope.of(context).products;
+    if (!identical(_products, products)) {
+      _products?.removeListener(_onProductsChanged);
+      _products = products;
+      _products!.addListener(_onProductsChanged);
+    }
+  }
+
+  Future<void> _onProductsChanged() async {
+    final id = widget.productId;
+    if (!mounted || id == null) return;
+    final updated = await _products?.getProduct(id);
+    if (!mounted || updated == null) return;
+    // Refresh attachments only — keep in-progress form edits.
+    setState(() => _existing = updated);
   }
 
   Future<void> _bootstrap() async {
@@ -146,6 +169,7 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
 
   @override
   void dispose() {
+    _products?.removeListener(_onProductsChanged);
     _nameController.dispose();
     _brandController.dispose();
     _modelController.dispose();
@@ -825,17 +849,17 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
                         onChanged: (_) => _markDirty(),
                       ),
                       const SizedBox(height: 24),
-                      Text(
-                        l10n.sectionAttachments,
-                        style: Theme.of(context).textTheme.titleMedium,
-                      ),
-                      const SizedBox(height: 8),
-                      if (_existing != null)
+                      if (_existing != null) ...[
+                        ProductPhotosSection(
+                          productId: _existing!.id,
+                          attachments: _existing!.attachments,
+                        ),
+                        const SizedBox(height: 16),
                         AttachmentSection(
                           productId: _existing!.id,
                           attachments: _existing!.attachments,
-                        )
-                      else
+                        ),
+                      ] else
                         Text(l10n.attachmentsAfterSave),
                       const SizedBox(height: 24),
                       FilledButton(

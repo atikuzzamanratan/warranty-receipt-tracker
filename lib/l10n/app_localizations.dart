@@ -920,11 +920,35 @@ abstract class AppLocalizations {
   /// **'Notes'**
   String get sectionNotes;
 
+  /// No description provided for @sectionProductPhotos.
+  ///
+  /// In en, this message translates to:
+  /// **'Product photos'**
+  String get sectionProductPhotos;
+
   /// No description provided for @sectionAttachments.
   ///
   /// In en, this message translates to:
   /// **'Photos & receipts'**
   String get sectionAttachments;
+
+  /// No description provided for @attachmentAddProductPhoto.
+  ///
+  /// In en, this message translates to:
+  /// **'Add product photo'**
+  String get attachmentAddProductPhoto;
+
+  /// No description provided for @attachmentProductPhotoLimit.
+  ///
+  /// In en, this message translates to:
+  /// **'You can add up to {max} product photos.'**
+  String attachmentProductPhotoLimit(int max);
+
+  /// No description provided for @productPhotosEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No product photos yet.'**
+  String get productPhotosEmpty;
 
   /// No description provided for @fieldName.
   ///
@@ -1289,7 +1313,7 @@ abstract class AppLocalizations {
   /// No description provided for @attachmentsEmpty.
   ///
   /// In en, this message translates to:
-  /// **'No photos yet. Add a receipt or warranty card.'**
+  /// **'No receipt or warranty photos yet.'**
   String get attachmentsEmpty;
 
   /// No description provided for @attachmentsAfterSave.

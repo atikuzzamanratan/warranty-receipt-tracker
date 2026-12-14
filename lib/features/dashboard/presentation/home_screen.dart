@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
@@ -65,11 +67,17 @@ class _HomeScreenState extends State<HomeScreen> with RouteAware {
   }
 
   void _onProductsChanged() {
+    unawaited(_refresh());
+  }
+
+  Future<void> _refresh() async {
     if (!mounted) return;
+    final next = _load();
     setState(() {
       _loadToken++;
-      _future = _load();
+      _future = next;
     });
+    await next;
   }
 
   Future<_DashboardData> _load() async {
@@ -167,37 +175,44 @@ class _HomeScreenState extends State<HomeScreen> with RouteAware {
 
           final data = snapshot.data!;
           if (data.total == 0 && data.archived == 0) {
-            return ListView(
-              padding: ScreenInsets.scroll(
-                context: context,
-                horizontal: 24,
-                top: 24,
-                bottom: 24,
-              ),
-              children: [
-                const SizedBox(height: 48),
-                Text(
-                  l10n.homeEmptyTitle,
-                  style: Theme.of(context).textTheme.headlineSmall,
-                  textAlign: TextAlign.center,
+            return RefreshIndicator(
+              onRefresh: _refresh,
+              child: ListView(
+                physics: const AlwaysScrollableScrollPhysics(),
+                padding: ScreenInsets.scroll(
+                  context: context,
+                  horizontal: 24,
+                  top: 24,
+                  bottom: 24,
                 ),
-                const SizedBox(height: 8),
-                Text(l10n.homeEmptyBody, textAlign: TextAlign.center),
-                const SizedBox(height: 24),
-                Center(
-                  child: FilledButton.icon(
-                    onPressed: () => context.push(AppRoutes.productNew),
-                    icon: const Icon(Icons.add),
-                    label: Text(l10n.addProductAction),
+                children: [
+                  const SizedBox(height: 48),
+                  Text(
+                    l10n.homeEmptyTitle,
+                    style: Theme.of(context).textTheme.headlineSmall,
+                    textAlign: TextAlign.center,
                   ),
-                ),
-              ],
+                  const SizedBox(height: 8),
+                  Text(l10n.homeEmptyBody, textAlign: TextAlign.center),
+                  const SizedBox(height: 24),
+                  Center(
+                    child: FilledButton.icon(
+                      onPressed: () => context.push(AppRoutes.productNew),
+                      icon: const Icon(Icons.add),
+                      label: Text(l10n.addProductAction),
+                    ),
+                  ),
+                ],
+              ),
             );
           }
 
-          return ListView(
-            padding: ScreenInsets.scroll(context: context),
-            children: [
+          return RefreshIndicator(
+            onRefresh: _refresh,
+            child: ListView(
+              physics: const AlwaysScrollableScrollPhysics(),
+              padding: ScreenInsets.scroll(context: context),
+              children: [
               Wrap(
                 spacing: 8,
                 runSpacing: 8,
@@ -265,6 +280,7 @@ class _HomeScreenState extends State<HomeScreen> with RouteAware {
                 label: Text(l10n.addProductAction),
               ),
             ],
+            ),
           );
         },
       ),

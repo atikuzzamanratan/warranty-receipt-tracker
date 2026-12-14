@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
@@ -39,8 +41,14 @@ class _ArchiveScreenState extends State<ArchiveScreen> {
   }
 
   void _reload() {
+    unawaited(_refresh());
+  }
+
+  Future<void> _refresh() async {
     if (!mounted) return;
-    setState(() => _future = _load());
+    final next = _load();
+    setState(() => _future = next);
+    await next;
   }
 
   Future<List<Product>> _load() =>
@@ -124,19 +132,27 @@ class _ArchiveScreenState extends State<ArchiveScreen> {
 
           final items = snapshot.data ?? const <Product>[];
           if (items.isEmpty) {
-            return Center(
-              child: Padding(
+            return RefreshIndicator(
+              onRefresh: _refresh,
+              child: ListView(
+                physics: const AlwaysScrollableScrollPhysics(),
                 padding: const EdgeInsets.all(24),
-                child: Text(l10n.archiveEmpty, textAlign: TextAlign.center),
+                children: [
+                  SizedBox(height: MediaQuery.sizeOf(context).height * 0.25),
+                  Text(l10n.archiveEmpty, textAlign: TextAlign.center),
+                ],
               ),
             );
           }
 
-          return ListView.separated(
-            padding: ScreenInsets.scroll(context: context),
-            itemCount: items.length,
-            separatorBuilder: (_, _) => const SizedBox(height: 8),
-            itemBuilder: (context, index) {
+          return RefreshIndicator(
+            onRefresh: _refresh,
+            child: ListView.separated(
+              physics: const AlwaysScrollableScrollPhysics(),
+              padding: ScreenInsets.scroll(context: context),
+              itemCount: items.length,
+              separatorBuilder: (_, _) => const SizedBox(height: 8),
+              itemBuilder: (context, index) {
               final product = items[index];
               final archived = product.archivedAt;
               return Card(
@@ -194,6 +210,7 @@ class _ArchiveScreenState extends State<ArchiveScreen> {
                 ),
               );
             },
+            ),
           );
         },
       ),
