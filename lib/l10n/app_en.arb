@@ -1,0 +1,212 @@
+{
+  "@@locale": "en",
+  "appTitle": "Warranty Keeper",
+  "navHome": "Home",
+  "navProducts": "My stuff",
+  "navReminders": "Reminders",
+  "navSettings": "Settings",
+  "homeTitle": "Home",
+  "homeEmptyTitle": "Nothing saved yet",
+  "homeEmptyBody": "Add something you bought. Keep the receipt photo and get a nudge before the warranty ends.",
+  "homeSummaryTotal": "All items",
+  "homeSummaryActive": "Still covered",
+  "homeSummaryExpiring": "Ending soon",
+  "homeSummaryExpired": "Already ended",
+  "homeUpcomingTitle": "Coming up soon",
+  "homeUpcomingEmpty": "No warranties ending soon.",
+  "productsTitle": "My stuff",
+  "productsEmptyTitle": "Nothing here yet",
+  "productsEmptyBody": "Your bought items will show up here.",
+  "productsNoResults": "No match. Try another search or clear filters.",
+  "productsSearchHint": "Search name, brand, shop…",
+  "productsFilterCategory": "Category",
+  "productsFilterStatus": "Status",
+  "productsFilterAll": "All",
+  "productsSortLabel": "Sort",
+  "productsSortUpdated": "Last updated",
+  "productsSortName": "Name",
+  "productsSortPurchaseDate": "Buy date",
+  "productsSortExpiry": "End date",
+  "remindersTitle": "Reminders",
+  "remindersEmpty": "No upcoming reminders. Turn reminders on for an item to see them here.",
+  "remindersPermissionTitle": "Get a nudge before warranty ends",
+  "remindersPermissionBody": "We’ll send a phone reminder before coverage ends, so you have time to find the receipt or call the shop. Delivery isn’t guaranteed on every phone—battery savers can delay it.",
+  "remindersPermissionAllow": "Allow reminders",
+  "remindersPermissionDenied": "Reminders are off for this app. You can turn notifications on in phone Settings. Your items and end dates still show in the app.",
+  "remindersReliabilityNote": "Reminder time may shift a bit depending on your phone.",
+  "remindersUpcomingTitle": "Coming up",
+  "remindersDaysBefore": "{days} days before",
+  "@remindersDaysBefore": {
+    "placeholders": {
+      "days": { "type": "int" }
+    }
+  },
+  "notificationTitle": "Warranty ending soon",
+  "notificationBodyToday": "Your {productName} warranty ends today.",
+  "@notificationBodyToday": {
+    "placeholders": {
+      "productName": { "type": "String" }
+    }
+  },
+  "notificationBodyOneDay": "Your {productName} warranty ends in 1 day.",
+  "@notificationBodyOneDay": {
+    "placeholders": {
+      "productName": { "type": "String" }
+    }
+  },
+  "notificationBodyDays": "Your {productName} warranty ends in {days} days.",
+  "@notificationBodyDays": {
+    "placeholders": {
+      "productName": { "type": "String" },
+      "days": { "type": "int" }
+    }
+  },
+  "settingsTitle": "Settings",
+  "settingsSectionAppearance": "Look & language",
+  "settingsSectionPreferences": "Defaults",
+  "settingsSectionAbout": "About",
+  "settingsCurrency": "Default currency",
+  "settingsExpiringSoon": "Show as ending soon",
+  "settingsExpiringSoonOption": "Within {days} days",
+  "@settingsExpiringSoonOption": {
+    "placeholders": {
+      "days": { "type": "int" }
+    }
+  },
+  "settingsReminderTime": "Reminder time",
+  "settingsReminderOffsets": "Default reminder days",
+  "settingsReminderOffsetsHelp": "Used for new items. You can change reminders on each item later.",
+  "settingsReminderOffsetDays": "{days} days before",
+  "@settingsReminderOffsetDays": {
+    "placeholders": {
+      "days": { "type": "int" }
+    }
+  },
+  "settingsPrivacy": "Privacy",
+  "settingsAbout": "About Warranty Keeper",
+  "settingsSupport": "Support",
+  "settingsSupportEmailCopied": "Support email copied",
+  "privacyTitle": "Privacy",
+  "privacyBody": "Warranty Keeper keeps your purchase records, notes, and receipt photos on this phone only. There is no account and no cloud sync in this version.\n\nWe ask for camera access only when you take a photo, and notification access only so we can nudge you before a warranty end date you saved.\n\nAds or in-app purchase may be added later. If that happens, those services may collect data under their own policies, and this screen will be updated.\n\nYou can delete an item anytime to remove its details and photos from this app.",
+  "aboutTitle": "About",
+  "aboutBody": "Warranty Keeper helps you keep track of what you bought, save receipt photos, and get a local reminder before coverage ends.\n\nIt is not a warranty provider, manufacturer portal, or insurance service. End dates come from what you enter—we don’t check brand rules.\n\nPublisher: {publisher}",
+  "@aboutBody": {
+    "placeholders": {
+      "publisher": { "type": "String" }
+    }
+  },
+  "addProductAction": "Add item",
+  "editProductAction": "Edit item",
+  "saveAction": "Save",
+  "cancelAction": "Cancel",
+  "deleteAction": "Delete",
+  "retryAction": "Try again",
+  "closeAction": "Close",
+  "loadingLabel": "Loading…",
+  "errorGeneric": "Something went wrong. Please try again.",
+  "deleteProductTitle": "Delete this item?",
+  "deleteProductBody": "This removes the item and its photos from this phone.",
+  "unsavedChangesTitle": "Leave without saving?",
+  "unsavedChangesBody": "You have changes that aren’t saved yet.",
+  "discardAction": "Leave",
+  "keepEditingAction": "Keep editing",
+  "productSaved": "Saved",
+  "productDeleted": "Deleted",
+  "sectionProductInfo": "About the item",
+  "sectionPurchaseInfo": "Purchase",
+  "sectionWarranty": "Warranty",
+  "sectionReminders": "Reminders",
+  "sectionNotes": "Notes",
+  "sectionAttachments": "Photos & receipts",
+  "fieldName": "Item name",
+  "fieldCategory": "Category",
+  "fieldBrand": "Brand",
+  "fieldModel": "Model",
+  "fieldSerialNumber": "Serial number",
+  "fieldPurchaseDate": "Buy date",
+  "fieldPurchasePrice": "Price",
+  "fieldCurrency": "Currency",
+  "fieldSellerName": "Shop / seller",
+  "fieldSellerPhone": "Shop phone",
+  "fieldSellerAddress": "Shop address",
+  "fieldWarrantyMode": "How to track warranty",
+  "fieldDurationValue": "How long",
+  "fieldDurationUnit": "Unit",
+  "fieldManualExpiry": "End date",
+  "fieldWarrantyNotes": "Warranty notes",
+  "fieldNotes": "Extra notes",
+  "fieldReminderEnabled": "Remind me before it ends",
+  "fieldExpiryPreview": "Warranty ends on",
+  "requiredField": "Needed",
+  "validationNameBlank": "Please type an item name.",
+  "validationPurchaseDateInvalid": "Please pick a valid buy date.",
+  "validationDurationInvalid": "Please enter how many months or years.",
+  "validationDurationUnitMissing": "Pick months or years.",
+  "validationManualExpiryInvalid": "Please pick a valid end date.",
+  "warrantyModeDuration": "From buy date (months/years)",
+  "warrantyModeManual": "I know the end date",
+  "warrantyModeNone": "No warranty",
+  "warrantyModeUnknown": "Not sure",
+  "durationUnitMonths": "Months",
+  "durationUnitYears": "Years",
+  "statusActive": "Still covered",
+  "statusExpiringSoon": "Ending soon",
+  "statusExpired": "Ended",
+  "statusNoWarranty": "No warranty",
+  "statusUnknown": "Not sure",
+  "daysRemaining": "{days} days left",
+  "@daysRemaining": {
+    "placeholders": {
+      "days": { "type": "int" }
+    }
+  },
+  "expiresOn": "Ends {date}",
+  "@expiresOn": {
+    "placeholders": {
+      "date": { "type": "String" }
+    }
+  },
+  "purchasedOn": "Bought {date}",
+  "@purchasedOn": {
+    "placeholders": {
+      "date": { "type": "String" }
+    }
+  },
+  "detailsTitle": "Item details",
+  "expiryExplanation": "This date comes from what you entered. We don’t check the brand’s rules.",
+  "categoryMobilePhones": "Phones",
+  "categoryComputersLaptops": "Computers & laptops",
+  "categoryTvsEntertainment": "TV & entertainment",
+  "categoryHomeAppliances": "Home appliances",
+  "categoryKitchenAppliances": "Kitchen",
+  "categoryFurniture": "Furniture",
+  "categoryVehiclesAccessories": "Vehicles & accessories",
+  "categoryToolsEquipment": "Tools",
+  "categoryFashionAccessories": "Fashion",
+  "categoryOther": "Other",
+  "settingsLanguage": "Language",
+  "settingsTheme": "Theme",
+  "settingsAppVersion": "App version",
+  "settingsOptionSystem": "System",
+  "settingsOptionLight": "Light",
+  "settingsOptionDark": "Dark",
+  "settingsLanguageEnglish": "English",
+  "settingsLanguageBangla": "Bangla",
+  "optionalLabel": "optional",
+  "attachmentsEmpty": "No photos yet. Add a receipt or warranty card.",
+  "attachmentsAfterSave": "After you save, open the item to add receipt photos.",
+  "attachmentAddReceipt": "Add receipt photo",
+  "attachmentAddWarrantyCard": "Add warranty card",
+  "attachmentTakePhoto": "Take photo",
+  "attachmentPickGallery": "Choose from gallery",
+  "attachmentRemove": "Remove photo",
+  "attachmentPreviewTitle": "Photo",
+  "attachmentPermissionDenied": "Photo access is off. You can turn it on in phone Settings.",
+  "attachmentFailed": "Couldn’t save that photo. Please try again.",
+  "attachmentStorageFull": "Not enough storage on this phone.",
+  "attachmentKindReceipt": "Receipt",
+  "attachmentKindWarrantyCard": "Warranty card",
+  "attachmentKindProductPhoto": "Item photo",
+  "attachmentKindOther": "Other photo",
+  "openSystemSettings": "Open Settings"
+}
