@@ -60,7 +60,20 @@ void main() {
       );
       expect(updated.name, 'Pixel 8');
 
-      final paths = await repository.deleteProduct(created.id);
+      await repository.archiveProduct(created.id);
+      final archived = await repository.getProduct(created.id);
+      expect(archived?.isArchived, isTrue);
+      expect(await repository.listProducts(), isEmpty);
+      expect(
+        await repository.listProducts(archivedOnly: true),
+        hasLength(1),
+      );
+
+      await repository.restoreProduct(created.id);
+      expect((await repository.getProduct(created.id))?.isArchived, isFalse);
+      expect(await repository.listProducts(), hasLength(1));
+
+      final paths = await repository.permanentlyDeleteProduct(created.id);
       expect(paths, isEmpty);
       expect(await repository.getProduct(created.id), isNull);
     },
@@ -97,7 +110,7 @@ void main() {
     expect(search, hasLength(1));
   });
 
-  test('attachments cascade on product delete and paths returned', () async {
+  test('attachments cascade on permanent delete and paths returned', () async {
     final product = await repository.createProduct(phoneProduct());
     final attachment = await repository.addAttachment(
       product.id,
@@ -114,7 +127,10 @@ void main() {
     final listed = await repository.listAttachments(product.id);
     expect(listed, hasLength(1));
 
-    final paths = await repository.deleteProduct(product.id);
+    await repository.archiveProduct(product.id);
+    expect(await repository.listAttachments(product.id), hasLength(1));
+
+    final paths = await repository.permanentlyDeleteProduct(product.id);
     expect(paths, ['attachments/receipt-1.jpg']);
     expect(await repository.listAttachments(product.id), isEmpty);
   });

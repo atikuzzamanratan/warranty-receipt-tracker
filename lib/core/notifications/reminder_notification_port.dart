@@ -5,6 +5,7 @@ class ScheduledReminder {
     required this.id,
     required this.productId,
     required this.productName,
+    required this.categoryId,
     required this.fireAt,
     required this.daysBeforeExpiry,
     required this.title,
@@ -14,6 +15,7 @@ class ScheduledReminder {
   final int id;
   final String productId;
   final String productName;
+  final String categoryId;
   final DateTime fireAt;
   final int daysBeforeExpiry;
   final String title;

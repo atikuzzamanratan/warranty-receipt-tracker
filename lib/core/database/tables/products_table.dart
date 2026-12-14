@@ -30,6 +30,8 @@ class Products extends Table {
       text().withDefault(const Constant('[30,7,1]'))();
   DateTimeColumn get createdAt => dateTime()();
   DateTimeColumn get updatedAt => dateTime()();
+  /// Soft-delete timestamp. Null means the item is active in My stuff.
+  DateTimeColumn get archivedAt => dateTime().nullable()();
 
   @override
   Set<Column<Object>> get primaryKey => {id};

@@ -21,12 +21,13 @@ This document tracks decisions that must be confirmed by the product owner. Do n
 | Warranty duration units | Months and years | Proposed |
 | Expiry date inclusivity | Expiry day is still Active (inclusive); Expired starts the next calendar day | Temporary baseline for Phase 2 |
 | Month-end arithmetic | Calendar months/years; clamp to last day of target month (e.g. Jan 31 + 1m → Feb 28/29) | Temporary baseline for Phase 2 |
-| Free record limit | Not finalized | Open |
-| Free attachment limit | Not finalized | Open |
-| Pro price | Not finalized | Open |
-| Pro entitlements | Unlimited records, advanced reminders, backup, no ads | Proposed |
-| Ads | AdMob banner ads | Proposed; policy review required |
-| Backup/restore | Local export/import | MVP or post-MVP decision |
+| Free record limit | 25 (temporary) | Temporary baseline for Phase 8 |
+| Free attachment limit | 5 per product (temporary) | Temporary baseline for Phase 8 |
+| Pro price | Shown by Play; not hardcoded | Temporary baseline for Phase 8 |
+| Pro product ID | `com.lokojtech.warrantykeeper.pro` | Temporary baseline for Phase 8 |
+| Pro entitlements | Unlimited records/attachments, no ads; backup still Phase 9 | Temporary baseline for Phase 8 |
+| Ads | AdMob test banner on Home + My stuff only | Temporary baseline for Phase 8 |
+| Backup/restore | Local `.wkbackup` zip export/import (merge or replace); available to Free + Pro for data ownership | Temporary baseline for Phase 9 |
 | Minimum Android version | Verify current Flutter/plugin and Play requirements | Open |
 | Package/application ID | `com.lokojtech.warrantykeeper` | Confirmed for development; reconfirm before Play |
 
@@ -41,6 +42,11 @@ This document tracks decisions that must be confirmed by the product owner. Do n
 ## Change log
 Add dated entries whenever a decision changes. Update all affected documents together.
 
+### 2026-12-14 — Phase 9 backup + item share
+- Local backup format: zip `.wkbackup` with `manifest.json`, `products.json`, `settings.json`, and `attachments/`.
+- Export and restore (merge or replace) available to Free and Pro so users can keep their own data.
+- Item share: system share sheet with a plain-text product summary (mail/social apps).
+
 ### 2026-12-14 — Phase 1 foundation baselines
 - Application ID set to `com.lokojtech.warrantykeeper` for development (still confirm before Play release).
 - Navigation: 4 tabs (Home, My Products, Reminders, Settings).
@@ -49,6 +55,14 @@ Add dated entries whenever a decision changes. Update all affected documents tog
 - Routing: go_router.
 - Preferences: shared_preferences.
 - Remaining commercial and warranty-date rules still open for later phases.
+
+### 2026-12-14 — Phase 8 monetization
+- AdMob sample app/banner IDs for development; banners only on Home and My stuff; hidden for Pro / load failure.
+- Play Billing via `in_app_purchase`; Pro non-consumable id `com.lokojtech.warrantykeeper.pro` (must exist in Play Console before release).
+- Entitlement cache for offline; purchase/restore still refreshes from billing when available.
+- Temporary free limits: 25 products, 5 attachments/product — confirm before launch.
+- UMP/consent and production AdMob/Play IDs still required before store release.
+- Backup remains Pro-oriented but implementation stays Phase 9.
 
 ### 2026-12-14 — Phase 7 settings + localization
 - Settings: language, theme, default currency, expiring-soon window, reminder time, default reminder offsets, privacy/about/support, version.

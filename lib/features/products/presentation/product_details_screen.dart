@@ -4,6 +4,7 @@ import 'package:intl/intl.dart';
 
 import '../../../app/app_scope.dart';
 import '../../../app/router/app_router.dart';
+import '../../../core/ui/screen_insets.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../warranties/domain/calendar_date.dart';
 import '../../warranties/domain/warranty_calculator.dart';
@@ -12,6 +13,7 @@ import '../application/products_controller.dart';
 import '../domain/product.dart';
 import 'attachment_section.dart';
 import 'product_l10n.dart';
+import 'product_share.dart';
 import 'warranty_status_chip.dart';
 
 class ProductDetailsScreen extends StatefulWidget {
@@ -41,8 +43,12 @@ class _ProductDetailsScreenState extends State<ProductDetailsScreen> {
 
   @override
   void dispose() {
-    _controller?.removeListener(_reload);
+    final products = _controller;
+    products?.removeListener(_reload);
+    _controller = null;
     super.dispose();
+    // Shell tabs (Home / My stuff) stay mounted under this overlay — nudge them.
+    products?.refresh();
   }
 
   void _reload() {
@@ -66,7 +72,7 @@ class _ProductDetailsScreenState extends State<ProductDetailsScreen> {
           ),
           FilledButton(
             onPressed: () => Navigator.pop(context, true),
-            child: Text(l10n.deleteAction),
+            child: Text(l10n.archiveAction),
           ),
         ],
       ),
@@ -74,7 +80,7 @@ class _ProductDetailsScreenState extends State<ProductDetailsScreen> {
     if (confirmed != true || !mounted) return;
 
     try {
-      await _controller!.deleteProduct(product.id);
+      await _controller!.archiveProduct(product.id);
       if (!mounted) return;
       ScaffoldMessenger.of(context)
           .showSnackBar(SnackBar(content: Text(l10n.productDeleted)));
@@ -96,7 +102,41 @@ class _ProductDetailsScreenState extends State<ProductDetailsScreen> {
     return Scaffold(
       appBar: AppBar(
         title: Text(l10n.detailsTitle),
+        leading: IconButton(
+          tooltip: MaterialLocalizations.of(context).backButtonTooltip,
+          icon: const Icon(Icons.arrow_back),
+          onPressed: () {
+            final products = AppScope.of(context).products;
+            products.refresh();
+            if (context.canPop()) {
+              context.pop();
+            } else {
+              context.go(AppRoutes.products);
+            }
+          },
+        ),
         actions: [
+          IconButton(
+            tooltip: l10n.shareProductAction,
+            onPressed: () async {
+              final product = await _future;
+              if (!context.mounted || product == null) return;
+              try {
+                await shareProduct(
+                  product: product,
+                  l10n: l10n,
+                  localeName: Localizations.localeOf(context).toString(),
+                  expiringSoonDays: AppScope.of(context).settings.expiringSoonDays,
+                );
+              } catch (_) {
+                if (!context.mounted) return;
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(content: Text(l10n.errorGeneric)),
+                );
+              }
+            },
+            icon: const Icon(Icons.share_outlined),
+          ),
           IconButton(
             tooltip: l10n.editProductAction,
             onPressed: () =>
@@ -105,172 +145,174 @@ class _ProductDetailsScreenState extends State<ProductDetailsScreen> {
           ),
         ],
       ),
-      body: FutureBuilder<Product?>(
-        future: _future,
-        builder: (context, snapshot) {
-          if (snapshot.connectionState == ConnectionState.waiting &&
-              !snapshot.hasData) {
-            return Center(child: Text(l10n.loadingLabel));
-          }
-          if (snapshot.hasError || snapshot.data == null) {
-            return Center(
-              child: Padding(
-                padding: const EdgeInsets.all(24),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(l10n.errorGeneric, textAlign: TextAlign.center),
-                    const SizedBox(height: 12),
-                    FilledButton(
-                      onPressed: () => context.go(AppRoutes.products),
-                      child: Text(l10n.closeAction),
-                    ),
-                  ],
-                ),
-              ),
-            );
-          }
-
-          final product = snapshot.data!;
-          final today = CalendarDate.today();
-          final expiringSoonDays = AppScope.of(context)
-              .settings
-              .expiringSoonDays;
-          final status = WarrantyCalculator.determineStatus(
-            mode: product.warrantyMode,
-            expiryDate: product.warrantyExpiryDate,
-            today: today,
-            expiringSoonDays: expiringSoonDays,
-          );
-          final evaluation = WarrantyCalculator.evaluate(
-            WarrantyInput(
-              productName: product.name,
-              purchaseDate: product.purchaseDate,
-              mode: product.warrantyMode,
-              durationValue: product.warrantyDurationValue,
-              durationUnit: product.warrantyDurationUnit,
-              manualExpiryDate: product.warrantyExpiryDate,
-            ),
-            today: today,
-            expiringSoonDays: expiringSoonDays,
-          );
-
-          return ListView(
-            padding: const EdgeInsets.all(16),
-            children: [
-              Text(
-                product.name,
-                style: Theme.of(context).textTheme.headlineSmall,
-              ),
-              const SizedBox(height: 8),
-              WarrantyStatusChip(status: status),
-              const SizedBox(height: 16),
-              _DetailRow(
-                label: l10n.fieldCategory,
-                value: categoryLabel(l10n, product.categoryId),
-              ),
-              if (product.brand != null)
-                _DetailRow(label: l10n.fieldBrand, value: product.brand!),
-              if (product.model != null)
-                _DetailRow(label: l10n.fieldModel, value: product.model!),
-              if (product.serialNumber != null)
-                _DetailRow(
-                  label: l10n.fieldSerialNumber,
-                  value: product.serialNumber!,
-                ),
-              _DetailRow(
-                label: l10n.fieldPurchaseDate,
-                value: dateFormat.format(
-                  product.purchaseDate.toDateTimeLocal(),
-                ),
-              ),
-              if (product.purchasePriceMinor != null)
-                _DetailRow(
-                  label: l10n.fieldPurchasePrice,
-                  value:
-                      '${(product.purchasePriceMinor! / 100).toStringAsFixed(2)} ${product.currencyCode ?? ''}'
-                          .trim(),
-                ),
-              if (product.sellerName != null)
-                _DetailRow(
-                  label: l10n.fieldSellerName,
-                  value: product.sellerName!,
-                ),
-              if (product.sellerPhone != null)
-                _DetailRow(
-                  label: l10n.fieldSellerPhone,
-                  value: product.sellerPhone!,
-                ),
-              if (product.sellerAddress != null)
-                _DetailRow(
-                  label: l10n.fieldSellerAddress,
-                  value: product.sellerAddress!,
-                ),
-              _DetailRow(
-                label: l10n.fieldWarrantyMode,
-                value: warrantyModeLabel(l10n, product.warrantyMode),
-              ),
-              if (product.warrantyDurationValue != null &&
-                  product.warrantyDurationUnit != null)
-                _DetailRow(
-                  label: l10n.fieldDurationValue,
-                  value:
-                      '${product.warrantyDurationValue} ${durationUnitLabel(l10n, product.warrantyDurationUnit!)}',
-                ),
-              if (product.warrantyExpiryDate != null)
-                _DetailRow(
-                  label: l10n.fieldExpiryPreview,
-                  value: dateFormat.format(
-                    product.warrantyExpiryDate!.toDateTimeLocal(),
+      body: BottomSafeArea(
+        child: FutureBuilder<Product?>(
+          future: _future,
+          builder: (context, snapshot) {
+            if (snapshot.connectionState == ConnectionState.waiting &&
+                !snapshot.hasData) {
+              return Center(child: Text(l10n.loadingLabel));
+            }
+            if (snapshot.hasError || snapshot.data == null) {
+              return Center(
+                child: Padding(
+                  padding: const EdgeInsets.all(24),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(l10n.errorGeneric, textAlign: TextAlign.center),
+                      const SizedBox(height: 12),
+                      FilledButton(
+                        onPressed: () => context.go(AppRoutes.products),
+                        child: Text(l10n.closeAction),
+                      ),
+                    ],
                   ),
                 ),
-              if (evaluation.daysRemaining != null)
+              );
+            }
+
+            final product = snapshot.data!;
+            final today = CalendarDate.today();
+            final expiringSoonDays = AppScope.of(context)
+                .settings
+                .expiringSoonDays;
+            final status = WarrantyCalculator.determineStatus(
+              mode: product.warrantyMode,
+              expiryDate: product.warrantyExpiryDate,
+              today: today,
+              expiringSoonDays: expiringSoonDays,
+            );
+            final evaluation = WarrantyCalculator.evaluate(
+              WarrantyInput(
+                productName: product.name,
+                purchaseDate: product.purchaseDate,
+                mode: product.warrantyMode,
+                durationValue: product.warrantyDurationValue,
+                durationUnit: product.warrantyDurationUnit,
+                manualExpiryDate: product.warrantyExpiryDate,
+              ),
+              today: today,
+              expiringSoonDays: expiringSoonDays,
+            );
+
+            return ListView(
+              padding: ScreenInsets.scroll(context: context),
+              children: [
+                Text(
+                  product.name,
+                  style: Theme.of(context).textTheme.headlineSmall,
+                ),
+                const SizedBox(height: 8),
+                WarrantyStatusChip(status: status),
+                const SizedBox(height: 16),
                 _DetailRow(
-                  label: l10n.homeSummaryExpiring,
-                  value: l10n.daysRemaining(evaluation.daysRemaining!),
+                  label: l10n.fieldCategory,
+                  value: categoryLabel(l10n, product.categoryId),
                 ),
-              _DetailRow(
-                label: l10n.fieldReminderEnabled,
-                value: product.reminderEnabled
-                    ? product.reminderOffsetsDays.join(', ')
-                    : '—',
-              ),
-              if (product.warrantyNotes != null)
+                if (product.brand != null)
+                  _DetailRow(label: l10n.fieldBrand, value: product.brand!),
+                if (product.model != null)
+                  _DetailRow(label: l10n.fieldModel, value: product.model!),
+                if (product.serialNumber != null)
+                  _DetailRow(
+                    label: l10n.fieldSerialNumber,
+                    value: product.serialNumber!,
+                  ),
                 _DetailRow(
-                  label: l10n.fieldWarrantyNotes,
-                  value: product.warrantyNotes!,
+                  label: l10n.fieldPurchaseDate,
+                  value: dateFormat.format(
+                    product.purchaseDate.toDateTimeLocal(),
+                  ),
                 ),
-              if (product.notes != null)
-                _DetailRow(label: l10n.fieldNotes, value: product.notes!),
-              const SizedBox(height: 16),
-              AttachmentSection(
-                productId: product.id,
-                attachments: product.attachments,
-              ),
-              const SizedBox(height: 16),
-              Text(
-                l10n.expiryExplanation,
-                style: Theme.of(context).textTheme.bodySmall,
-              ),
-              const SizedBox(height: 24),
-              OutlinedButton.icon(
-                onPressed: () =>
-                    context.push(AppRoutes.productEdit(product.id)),
-                icon: const Icon(Icons.edit_outlined),
-                label: Text(l10n.editProductAction),
-              ),
-              const SizedBox(height: 8),
-              TextButton.icon(
-                onPressed: () => _delete(product),
-                icon: const Icon(Icons.delete_outline),
-                label: Text(l10n.deleteAction),
-                style: TextButton.styleFrom(
-                  foregroundColor: Theme.of(context).colorScheme.error,
+                if (product.purchasePriceMinor != null)
+                  _DetailRow(
+                    label: l10n.fieldPurchasePrice,
+                    value:
+                        '${(product.purchasePriceMinor! / 100).toStringAsFixed(2)} ${product.currencyCode ?? ''}'
+                            .trim(),
+                  ),
+                if (product.sellerName != null)
+                  _DetailRow(
+                    label: l10n.fieldSellerName,
+                    value: product.sellerName!,
+                  ),
+                if (product.sellerPhone != null)
+                  _DetailRow(
+                    label: l10n.fieldSellerPhone,
+                    value: product.sellerPhone!,
+                  ),
+                if (product.sellerAddress != null)
+                  _DetailRow(
+                    label: l10n.fieldSellerAddress,
+                    value: product.sellerAddress!,
+                  ),
+                _DetailRow(
+                  label: l10n.fieldWarrantyMode,
+                  value: warrantyModeLabel(l10n, product.warrantyMode),
                 ),
-              ),
-            ],
-          );
-        },
+                if (product.warrantyDurationValue != null &&
+                    product.warrantyDurationUnit != null)
+                  _DetailRow(
+                    label: l10n.fieldDurationValue,
+                    value:
+                        '${product.warrantyDurationValue} ${durationUnitLabel(l10n, product.warrantyDurationUnit!)}',
+                  ),
+                if (product.warrantyExpiryDate != null)
+                  _DetailRow(
+                    label: l10n.fieldExpiryPreview,
+                    value: dateFormat.format(
+                      product.warrantyExpiryDate!.toDateTimeLocal(),
+                    ),
+                  ),
+                if (evaluation.daysRemaining != null)
+                  _DetailRow(
+                    label: l10n.homeSummaryExpiring,
+                    value: l10n.daysRemaining(evaluation.daysRemaining!),
+                  ),
+                _DetailRow(
+                  label: l10n.fieldReminderEnabled,
+                  value: product.reminderEnabled
+                      ? product.reminderOffsetsDays.join(', ')
+                      : '—',
+                ),
+                if (product.warrantyNotes != null)
+                  _DetailRow(
+                    label: l10n.fieldWarrantyNotes,
+                    value: product.warrantyNotes!,
+                  ),
+                if (product.notes != null)
+                  _DetailRow(label: l10n.fieldNotes, value: product.notes!),
+                const SizedBox(height: 16),
+                AttachmentSection(
+                  productId: product.id,
+                  attachments: product.attachments,
+                ),
+                const SizedBox(height: 16),
+                Text(
+                  l10n.expiryExplanation,
+                  style: Theme.of(context).textTheme.bodySmall,
+                ),
+                const SizedBox(height: 24),
+                OutlinedButton.icon(
+                  onPressed: () =>
+                      context.push(AppRoutes.productEdit(product.id)),
+                  icon: const Icon(Icons.edit_outlined),
+                  label: Text(l10n.editProductAction),
+                ),
+                const SizedBox(height: 8),
+                TextButton.icon(
+                  onPressed: () => _delete(product),
+                  icon: const Icon(Icons.archive_outlined),
+                  label: Text(l10n.archiveAction),
+                  style: TextButton.styleFrom(
+                    foregroundColor: Theme.of(context).colorScheme.error,
+                  ),
+                ),
+              ],
+            );
+          },
+        ),
       ),
     );
   }
@@ -284,14 +326,31 @@ class _DetailRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+
     return Padding(
-      padding: const EdgeInsets.only(bottom: 12),
+      padding: const EdgeInsets.only(bottom: 16),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(label, style: Theme.of(context).textTheme.labelLarge),
-          const SizedBox(height: 2),
-          Text(value, style: Theme.of(context).textTheme.bodyLarge),
+          Text(
+            label,
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: scheme.onSurfaceVariant,
+              fontWeight: FontWeight.w500,
+              letterSpacing: 0.2,
+            ),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            value,
+            style: theme.textTheme.titleMedium?.copyWith(
+              color: scheme.onSurface,
+              fontWeight: FontWeight.w600,
+              height: 1.25,
+            ),
+          ),
         ],
       ),
     );

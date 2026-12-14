@@ -137,6 +137,7 @@ Product mapProductRow(
     reminderOffsetsDays: decodeReminderOffsets(row.reminderOffsetsJson),
     createdAt: row.createdAt,
     updatedAt: row.updatedAt,
+    archivedAt: row.archivedAt,
     attachments: attachments,
   );
 }

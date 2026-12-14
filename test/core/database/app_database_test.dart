@@ -13,9 +13,9 @@ void main() {
     await database.close();
   });
 
-  test('schema version is 2 for product persistence', () {
+  test('schema version is 3 for archive soft-delete', () {
     expect(database.schemaVersion, kAppDatabaseSchemaVersion);
-    expect(kAppDatabaseSchemaVersion, 2);
+    expect(kAppDatabaseSchemaVersion, 3);
   });
 
   test('onCreate seeds meta and built-in categories', () async {

@@ -27,6 +27,7 @@ class Product {
     this.warrantyExpiryDate,
     this.warrantyNotes,
     this.notes,
+    this.archivedAt,
     this.attachments = const [],
   });
 
@@ -52,7 +53,10 @@ class Product {
   final List<int> reminderOffsetsDays;
   final DateTime createdAt;
   final DateTime updatedAt;
+  final DateTime? archivedAt;
   final List<Attachment> attachments;
+
+  bool get isArchived => archivedAt != null;
 
   Product copyWith({
     String? name,
@@ -76,6 +80,7 @@ class Product {
     List<int>? reminderOffsetsDays,
     List<Attachment>? attachments,
     DateTime? updatedAt,
+    DateTime? archivedAt,
     bool clearBrand = false,
     bool clearModel = false,
     bool clearSerialNumber = false,
@@ -88,6 +93,7 @@ class Product {
     bool clearWarrantyExpiryDate = false,
     bool clearWarrantyNotes = false,
     bool clearNotes = false,
+    bool clearArchivedAt = false,
   }) {
     return Product(
       id: id,
@@ -128,6 +134,7 @@ class Product {
       reminderOffsetsDays: reminderOffsetsDays ?? this.reminderOffsetsDays,
       createdAt: createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
+      archivedAt: clearArchivedAt ? null : (archivedAt ?? this.archivedAt),
       attachments: attachments ?? this.attachments,
     );
   }

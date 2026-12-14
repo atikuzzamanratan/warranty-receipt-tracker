@@ -78,16 +78,15 @@ void main() {
     expect(find.text('Test Phone'), findsOneWidget);
   });
 
-  testWidgets('Bangla locale shows everyday Banglish navigation', (
-    tester,
-  ) async {
+  testWidgets('Bangla locale shows Banglish navigation labels', (tester) async {
     await settings.setLocaleOverride(const Locale('bn'));
     await pumpApp(tester);
 
     expect(find.text('Warranty Keeper'), findsWidgets);
-    expect(find.text('Home'), findsWidgets);
+    expect(find.text('হোম'), findsOneWidget);
     expect(find.text('আমার জিনিস'), findsOneWidget);
-    expect(find.text('Settings'), findsOneWidget);
+    expect(find.text('রিমাইন্ডার'), findsOneWidget);
+    expect(find.text('সেটিংস'), findsOneWidget);
   });
 
   testWidgets('supported locales include English and Bangla', (tester) async {
@@ -127,6 +126,9 @@ void main() {
     expect(find.text('Language'), findsOneWidget);
     expect(find.text('Theme'), findsOneWidget);
     expect(find.text('Default currency'), findsOneWidget);
+    expect(find.text('Pro'), findsOneWidget);
+    expect(find.text('Get Pro'), findsOneWidget);
+    expect(find.text('Restore purchase'), findsOneWidget);
     expect(find.text('Privacy'), findsOneWidget);
     expect(find.text('About Warranty Keeper'), findsOneWidget);
 

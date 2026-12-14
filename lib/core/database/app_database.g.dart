@@ -814,6 +814,17 @@ class $ProductsTable extends Products
     type: DriftSqlType.dateTime,
     requiredDuringInsert: true,
   );
+  static const VerificationMeta _archivedAtMeta = const VerificationMeta(
+    'archivedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> archivedAt = GeneratedColumn<DateTime>(
+    'archived_at',
+    aliasedName,
+    true,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+  );
   @override
   List<GeneratedColumn> get $columns => [
     id,
@@ -838,6 +849,7 @@ class $ProductsTable extends Products
     reminderOffsetsJson,
     createdAt,
     updatedAt,
+    archivedAt,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -1033,6 +1045,12 @@ class $ProductsTable extends Products
     } else if (isInserting) {
       context.missing(_updatedAtMeta);
     }
+    if (data.containsKey('archived_at')) {
+      context.handle(
+        _archivedAtMeta,
+        archivedAt.isAcceptableOrUnknown(data['archived_at']!, _archivedAtMeta),
+      );
+    }
     return context;
   }
 
@@ -1130,6 +1148,10 @@ class $ProductsTable extends Products
         DriftSqlType.dateTime,
         data['${effectivePrefix}updated_at'],
       )!,
+      archivedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}archived_at'],
+      ),
     );
   }
 
@@ -1162,6 +1184,9 @@ class ProductRow extends DataClass implements Insertable<ProductRow> {
   final String reminderOffsetsJson;
   final DateTime createdAt;
   final DateTime updatedAt;
+
+  /// Soft-delete timestamp. Null means the item is active in My stuff.
+  final DateTime? archivedAt;
   const ProductRow({
     required this.id,
     required this.name,
@@ -1185,6 +1210,7 @@ class ProductRow extends DataClass implements Insertable<ProductRow> {
     required this.reminderOffsetsJson,
     required this.createdAt,
     required this.updatedAt,
+    this.archivedAt,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -1237,6 +1263,9 @@ class ProductRow extends DataClass implements Insertable<ProductRow> {
     map['reminder_offsets_json'] = Variable<String>(reminderOffsetsJson);
     map['created_at'] = Variable<DateTime>(createdAt);
     map['updated_at'] = Variable<DateTime>(updatedAt);
+    if (!nullToAbsent || archivedAt != null) {
+      map['archived_at'] = Variable<DateTime>(archivedAt);
+    }
     return map;
   }
 
@@ -1290,6 +1319,9 @@ class ProductRow extends DataClass implements Insertable<ProductRow> {
       reminderOffsetsJson: Value(reminderOffsetsJson),
       createdAt: Value(createdAt),
       updatedAt: Value(updatedAt),
+      archivedAt: archivedAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(archivedAt),
     );
   }
 
@@ -1329,6 +1361,7 @@ class ProductRow extends DataClass implements Insertable<ProductRow> {
       ),
       createdAt: serializer.fromJson<DateTime>(json['createdAt']),
       updatedAt: serializer.fromJson<DateTime>(json['updatedAt']),
+      archivedAt: serializer.fromJson<DateTime?>(json['archivedAt']),
     );
   }
   @override
@@ -1357,6 +1390,7 @@ class ProductRow extends DataClass implements Insertable<ProductRow> {
       'reminderOffsetsJson': serializer.toJson<String>(reminderOffsetsJson),
       'createdAt': serializer.toJson<DateTime>(createdAt),
       'updatedAt': serializer.toJson<DateTime>(updatedAt),
+      'archivedAt': serializer.toJson<DateTime?>(archivedAt),
     };
   }
 
@@ -1383,6 +1417,7 @@ class ProductRow extends DataClass implements Insertable<ProductRow> {
     String? reminderOffsetsJson,
     DateTime? createdAt,
     DateTime? updatedAt,
+    Value<DateTime?> archivedAt = const Value.absent(),
   }) => ProductRow(
     id: id ?? this.id,
     name: name ?? this.name,
@@ -1418,6 +1453,7 @@ class ProductRow extends DataClass implements Insertable<ProductRow> {
     reminderOffsetsJson: reminderOffsetsJson ?? this.reminderOffsetsJson,
     createdAt: createdAt ?? this.createdAt,
     updatedAt: updatedAt ?? this.updatedAt,
+    archivedAt: archivedAt.present ? archivedAt.value : this.archivedAt,
   );
   ProductRow copyWithCompanion(ProductsCompanion data) {
     return ProductRow(
@@ -1473,6 +1509,9 @@ class ProductRow extends DataClass implements Insertable<ProductRow> {
           : this.reminderOffsetsJson,
       createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
       updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
+      archivedAt: data.archivedAt.present
+          ? data.archivedAt.value
+          : this.archivedAt,
     );
   }
 
@@ -1500,7 +1539,8 @@ class ProductRow extends DataClass implements Insertable<ProductRow> {
           ..write('reminderEnabled: $reminderEnabled, ')
           ..write('reminderOffsetsJson: $reminderOffsetsJson, ')
           ..write('createdAt: $createdAt, ')
-          ..write('updatedAt: $updatedAt')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('archivedAt: $archivedAt')
           ..write(')'))
         .toString();
   }
@@ -1529,6 +1569,7 @@ class ProductRow extends DataClass implements Insertable<ProductRow> {
     reminderOffsetsJson,
     createdAt,
     updatedAt,
+    archivedAt,
   ]);
   @override
   bool operator ==(Object other) =>
@@ -1555,7 +1596,8 @@ class ProductRow extends DataClass implements Insertable<ProductRow> {
           other.reminderEnabled == this.reminderEnabled &&
           other.reminderOffsetsJson == this.reminderOffsetsJson &&
           other.createdAt == this.createdAt &&
-          other.updatedAt == this.updatedAt);
+          other.updatedAt == this.updatedAt &&
+          other.archivedAt == this.archivedAt);
 }
 
 class ProductsCompanion extends UpdateCompanion<ProductRow> {
@@ -1581,6 +1623,7 @@ class ProductsCompanion extends UpdateCompanion<ProductRow> {
   final Value<String> reminderOffsetsJson;
   final Value<DateTime> createdAt;
   final Value<DateTime> updatedAt;
+  final Value<DateTime?> archivedAt;
   final Value<int> rowid;
   const ProductsCompanion({
     this.id = const Value.absent(),
@@ -1605,6 +1648,7 @@ class ProductsCompanion extends UpdateCompanion<ProductRow> {
     this.reminderOffsetsJson = const Value.absent(),
     this.createdAt = const Value.absent(),
     this.updatedAt = const Value.absent(),
+    this.archivedAt = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   ProductsCompanion.insert({
@@ -1630,6 +1674,7 @@ class ProductsCompanion extends UpdateCompanion<ProductRow> {
     this.reminderOffsetsJson = const Value.absent(),
     required DateTime createdAt,
     required DateTime updatedAt,
+    this.archivedAt = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : id = Value(id),
        name = Value(name),
@@ -1661,6 +1706,7 @@ class ProductsCompanion extends UpdateCompanion<ProductRow> {
     Expression<String>? reminderOffsetsJson,
     Expression<DateTime>? createdAt,
     Expression<DateTime>? updatedAt,
+    Expression<DateTime>? archivedAt,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
@@ -1691,6 +1737,7 @@ class ProductsCompanion extends UpdateCompanion<ProductRow> {
         'reminder_offsets_json': reminderOffsetsJson,
       if (createdAt != null) 'created_at': createdAt,
       if (updatedAt != null) 'updated_at': updatedAt,
+      if (archivedAt != null) 'archived_at': archivedAt,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -1718,6 +1765,7 @@ class ProductsCompanion extends UpdateCompanion<ProductRow> {
     Value<String>? reminderOffsetsJson,
     Value<DateTime>? createdAt,
     Value<DateTime>? updatedAt,
+    Value<DateTime?>? archivedAt,
     Value<int>? rowid,
   }) {
     return ProductsCompanion(
@@ -1744,6 +1792,7 @@ class ProductsCompanion extends UpdateCompanion<ProductRow> {
       reminderOffsetsJson: reminderOffsetsJson ?? this.reminderOffsetsJson,
       createdAt: createdAt ?? this.createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
+      archivedAt: archivedAt ?? this.archivedAt,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -1823,6 +1872,9 @@ class ProductsCompanion extends UpdateCompanion<ProductRow> {
     if (updatedAt.present) {
       map['updated_at'] = Variable<DateTime>(updatedAt.value);
     }
+    if (archivedAt.present) {
+      map['archived_at'] = Variable<DateTime>(archivedAt.value);
+    }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
     }
@@ -1854,6 +1906,7 @@ class ProductsCompanion extends UpdateCompanion<ProductRow> {
           ..write('reminderOffsetsJson: $reminderOffsetsJson, ')
           ..write('createdAt: $createdAt, ')
           ..write('updatedAt: $updatedAt, ')
+          ..write('archivedAt: $archivedAt, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -2405,16 +2458,18 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   ];
 }
 
-typedef $$AppMetaTableCreateCompanionBuilder = AppMetaCompanion Function({
-  required String key,
-  required String value,
-  Value<int> rowid,
-});
-typedef $$AppMetaTableUpdateCompanionBuilder = AppMetaCompanion Function({
-  Value<String> key,
-  Value<String> value,
-  Value<int> rowid,
-});
+typedef $$AppMetaTableCreateCompanionBuilder =
+    AppMetaCompanion Function({
+      required String key,
+      required String value,
+      Value<int> rowid,
+    });
+typedef $$AppMetaTableUpdateCompanionBuilder =
+    AppMetaCompanion Function({
+      Value<String> key,
+      Value<String> value,
+      Value<int> rowid,
+    });
 
 class $$AppMetaTableFilterComposer
     extends Composer<_$AppDatabase, $AppMetaTable> {
@@ -2501,16 +2556,19 @@ class $$AppMetaTableTableManager
               $$AppMetaTableOrderingComposer($db: db, $table: table),
           createComputedFieldComposer: () =>
               $$AppMetaTableAnnotationComposer($db: db, $table: table),
-          updateCompanionCallback: ({
-            Value<String> key = const Value.absent(),
-            Value<String> value = const Value.absent(),
-            Value<int> rowid = const Value.absent(),
-          }) => AppMetaCompanion(key: key, value: value, rowid: rowid),
-          createCompanionCallback: ({
-            required String key,
-            required String value,
-            Value<int> rowid = const Value.absent(),
-          }) => AppMetaCompanion.insert(key: key, value: value, rowid: rowid),
+          updateCompanionCallback:
+              ({
+                Value<String> key = const Value.absent(),
+                Value<String> value = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => AppMetaCompanion(key: key, value: value, rowid: rowid),
+          createCompanionCallback:
+              ({
+                required String key,
+                required String value,
+                Value<int> rowid = const Value.absent(),
+              }) =>
+                  AppMetaCompanion.insert(key: key, value: value, rowid: rowid),
           withReferenceMapper: (p0) => p0
               .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
               .toList(),
@@ -2533,22 +2591,24 @@ typedef $$AppMetaTableProcessedTableManager =
       AppMetaData,
       PrefetchHooks Function()
     >;
-typedef $$CategoriesTableCreateCompanionBuilder = CategoriesCompanion Function({
-  required String id,
-  required String nameKey,
-  Value<bool> isBuiltIn,
-  required int sortOrder,
-  required DateTime createdAt,
-  Value<int> rowid,
-});
-typedef $$CategoriesTableUpdateCompanionBuilder = CategoriesCompanion Function({
-  Value<String> id,
-  Value<String> nameKey,
-  Value<bool> isBuiltIn,
-  Value<int> sortOrder,
-  Value<DateTime> createdAt,
-  Value<int> rowid,
-});
+typedef $$CategoriesTableCreateCompanionBuilder =
+    CategoriesCompanion Function({
+      required String id,
+      required String nameKey,
+      Value<bool> isBuiltIn,
+      required int sortOrder,
+      required DateTime createdAt,
+      Value<int> rowid,
+    });
+typedef $$CategoriesTableUpdateCompanionBuilder =
+    CategoriesCompanion Function({
+      Value<String> id,
+      Value<String> nameKey,
+      Value<bool> isBuiltIn,
+      Value<int> sortOrder,
+      Value<DateTime> createdAt,
+      Value<int> rowid,
+    });
 
 class $$CategoriesTableFilterComposer
     extends Composer<_$AppDatabase, $CategoriesTable> {
@@ -2731,56 +2791,60 @@ typedef $$CategoriesTableProcessedTableManager =
       CategoryRow,
       PrefetchHooks Function()
     >;
-typedef $$ProductsTableCreateCompanionBuilder = ProductsCompanion Function({
-  required String id,
-  required String name,
-  required String categoryId,
-  Value<String?> brand,
-  Value<String?> model,
-  Value<String?> serialNumber,
-  required String purchaseDate,
-  Value<int?> purchasePriceMinor,
-  Value<String?> currencyCode,
-  Value<String?> sellerName,
-  Value<String?> sellerPhone,
-  Value<String?> sellerAddress,
-  required String warrantyMode,
-  Value<int?> warrantyDurationValue,
-  Value<String?> warrantyDurationUnit,
-  Value<String?> warrantyExpiryDate,
-  Value<String?> warrantyNotes,
-  Value<String?> notes,
-  Value<bool> reminderEnabled,
-  Value<String> reminderOffsetsJson,
-  required DateTime createdAt,
-  required DateTime updatedAt,
-  Value<int> rowid,
-});
-typedef $$ProductsTableUpdateCompanionBuilder = ProductsCompanion Function({
-  Value<String> id,
-  Value<String> name,
-  Value<String> categoryId,
-  Value<String?> brand,
-  Value<String?> model,
-  Value<String?> serialNumber,
-  Value<String> purchaseDate,
-  Value<int?> purchasePriceMinor,
-  Value<String?> currencyCode,
-  Value<String?> sellerName,
-  Value<String?> sellerPhone,
-  Value<String?> sellerAddress,
-  Value<String> warrantyMode,
-  Value<int?> warrantyDurationValue,
-  Value<String?> warrantyDurationUnit,
-  Value<String?> warrantyExpiryDate,
-  Value<String?> warrantyNotes,
-  Value<String?> notes,
-  Value<bool> reminderEnabled,
-  Value<String> reminderOffsetsJson,
-  Value<DateTime> createdAt,
-  Value<DateTime> updatedAt,
-  Value<int> rowid,
-});
+typedef $$ProductsTableCreateCompanionBuilder =
+    ProductsCompanion Function({
+      required String id,
+      required String name,
+      required String categoryId,
+      Value<String?> brand,
+      Value<String?> model,
+      Value<String?> serialNumber,
+      required String purchaseDate,
+      Value<int?> purchasePriceMinor,
+      Value<String?> currencyCode,
+      Value<String?> sellerName,
+      Value<String?> sellerPhone,
+      Value<String?> sellerAddress,
+      required String warrantyMode,
+      Value<int?> warrantyDurationValue,
+      Value<String?> warrantyDurationUnit,
+      Value<String?> warrantyExpiryDate,
+      Value<String?> warrantyNotes,
+      Value<String?> notes,
+      Value<bool> reminderEnabled,
+      Value<String> reminderOffsetsJson,
+      required DateTime createdAt,
+      required DateTime updatedAt,
+      Value<DateTime?> archivedAt,
+      Value<int> rowid,
+    });
+typedef $$ProductsTableUpdateCompanionBuilder =
+    ProductsCompanion Function({
+      Value<String> id,
+      Value<String> name,
+      Value<String> categoryId,
+      Value<String?> brand,
+      Value<String?> model,
+      Value<String?> serialNumber,
+      Value<String> purchaseDate,
+      Value<int?> purchasePriceMinor,
+      Value<String?> currencyCode,
+      Value<String?> sellerName,
+      Value<String?> sellerPhone,
+      Value<String?> sellerAddress,
+      Value<String> warrantyMode,
+      Value<int?> warrantyDurationValue,
+      Value<String?> warrantyDurationUnit,
+      Value<String?> warrantyExpiryDate,
+      Value<String?> warrantyNotes,
+      Value<String?> notes,
+      Value<bool> reminderEnabled,
+      Value<String> reminderOffsetsJson,
+      Value<DateTime> createdAt,
+      Value<DateTime> updatedAt,
+      Value<DateTime?> archivedAt,
+      Value<int> rowid,
+    });
 
 class $$ProductsTableFilterComposer
     extends Composer<_$AppDatabase, $ProductsTable> {
@@ -2898,6 +2962,11 @@ class $$ProductsTableFilterComposer
 
   ColumnFilters<DateTime> get updatedAt => $composableBuilder(
     column: $table.updatedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get archivedAt => $composableBuilder(
+    column: $table.archivedAt,
     builder: (column) => ColumnFilters(column),
   );
 }
@@ -3020,6 +3089,11 @@ class $$ProductsTableOrderingComposer
     column: $table.updatedAt,
     builder: (column) => ColumnOrderings(column),
   );
+
+  ColumnOrderings<DateTime> get archivedAt => $composableBuilder(
+    column: $table.archivedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
 }
 
 class $$ProductsTableAnnotationComposer
@@ -3126,6 +3200,11 @@ class $$ProductsTableAnnotationComposer
 
   GeneratedColumn<DateTime> get updatedAt =>
       $composableBuilder(column: $table.updatedAt, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get archivedAt => $composableBuilder(
+    column: $table.archivedAt,
+    builder: (column) => column,
+  );
 }
 
 class $$ProductsTableTableManager
@@ -3181,6 +3260,7 @@ class $$ProductsTableTableManager
                 Value<String> reminderOffsetsJson = const Value.absent(),
                 Value<DateTime> createdAt = const Value.absent(),
                 Value<DateTime> updatedAt = const Value.absent(),
+                Value<DateTime?> archivedAt = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => ProductsCompanion(
                 id: id,
@@ -3205,6 +3285,7 @@ class $$ProductsTableTableManager
                 reminderOffsetsJson: reminderOffsetsJson,
                 createdAt: createdAt,
                 updatedAt: updatedAt,
+                archivedAt: archivedAt,
                 rowid: rowid,
               ),
           createCompanionCallback:
@@ -3231,6 +3312,7 @@ class $$ProductsTableTableManager
                 Value<String> reminderOffsetsJson = const Value.absent(),
                 required DateTime createdAt,
                 required DateTime updatedAt,
+                Value<DateTime?> archivedAt = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => ProductsCompanion.insert(
                 id: id,
@@ -3255,6 +3337,7 @@ class $$ProductsTableTableManager
                 reminderOffsetsJson: reminderOffsetsJson,
                 createdAt: createdAt,
                 updatedAt: updatedAt,
+                archivedAt: archivedAt,
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0

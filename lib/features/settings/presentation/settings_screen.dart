@@ -1,12 +1,19 @@
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
+import 'package:share_plus/share_plus.dart';
 
 import '../../../app/app_info.dart';
 import '../../../app/app_scope.dart';
 import '../../../app/router/app_router.dart';
+import '../../../core/backup/backup_models.dart';
+import '../../../core/backup/backup_service.dart';
+import '../../../core/monetization/entitlement_service.dart';
+import '../../../core/ui/screen_insets.dart';
 import '../../../l10n/app_localizations.dart';
+import '../../monetization/presentation/pro_upgrade_sheet.dart';
 
 class SettingsScreen extends StatelessWidget {
   const SettingsScreen({super.key});
@@ -16,6 +23,7 @@ class SettingsScreen extends StatelessWidget {
     final l10n = AppLocalizations.of(context);
     final scope = AppScope.of(context);
     final settings = scope.settings;
+    final entitlements = scope.entitlements;
     final timeFormat = DateFormat.jm(
       Localizations.localeOf(context).toString(),
     );
@@ -30,6 +38,12 @@ class SettingsScreen extends StatelessWidget {
     return Scaffold(
       appBar: AppBar(title: Text(l10n.settingsTitle)),
       body: ListView(
+        padding: ScreenInsets.scroll(
+          context: context,
+          horizontal: 0,
+          top: 0,
+          bottom: 16,
+        ),
         children: [
           _SectionHeader(l10n.settingsSectionAppearance),
           ListTile(
@@ -55,7 +69,7 @@ class SettingsScreen extends StatelessWidget {
                 if (value == null) return;
                 final locale = value == 'system' ? null : Locale(value);
                 await settings.setLocaleOverride(locale);
-                scope.refresh();
+                scope.refresh(syncReminders: true);
               },
             ),
           ),
@@ -143,7 +157,7 @@ class SettingsScreen extends StatelessWidget {
                 hour: picked.hour,
                 minute: picked.minute,
               );
-              scope.refresh();
+              scope.refresh(syncReminders: true);
             },
           ),
           Padding(
@@ -186,7 +200,30 @@ class SettingsScreen extends StatelessWidget {
             ),
           ),
           const Divider(),
+          _SectionHeader(l10n.settingsSectionBackup),
+          ListTile(
+            title: Text(l10n.settingsBackupExport),
+            subtitle: Text(l10n.settingsBackupExportSubtitle),
+            leading: const Icon(Icons.upload_file_outlined),
+            onTap: () => _exportBackup(context),
+          ),
+          ListTile(
+            title: Text(l10n.settingsBackupImport),
+            subtitle: Text(l10n.settingsBackupImportSubtitle),
+            leading: const Icon(Icons.download_outlined),
+            onTap: () => _importBackup(context),
+          ),
+          const Divider(),
+          _ProSettingsSection(entitlements: entitlements),
+          const Divider(),
           _SectionHeader(l10n.settingsSectionAbout),
+          ListTile(
+            title: Text(l10n.settingsArchive),
+            subtitle: Text(l10n.settingsArchiveSubtitle),
+            leading: const Icon(Icons.inventory_2_outlined),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => context.push(AppRoutes.archive),
+          ),
           ListTile(
             title: Text(l10n.settingsPrivacy),
             trailing: const Icon(Icons.chevron_right),
@@ -220,6 +257,119 @@ class SettingsScreen extends StatelessWidget {
     );
   }
 
+  static Future<void> _exportBackup(BuildContext context) async {
+    final l10n = AppLocalizations.of(context);
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(l10n.backupExportConfirmTitle),
+        content: Text(l10n.backupExportConfirmBody),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: Text(l10n.cancelAction),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: Text(l10n.backupExportAction),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !context.mounted) return;
+
+    try {
+      final scope = AppScope.of(context);
+      final service = BackupService(
+        products: scope.products,
+        settings: scope.settings,
+      );
+      final file = await service.exportToTempFile();
+      if (!context.mounted) return;
+      await SharePlus.instance.share(
+        ShareParams(
+          files: [XFile(file.path)],
+          subject: l10n.settingsBackupExport,
+          text: l10n.backupExportSuccess,
+        ),
+      );
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(l10n.backupExportSuccess)),
+      );
+    } catch (_) {
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(l10n.errorGeneric)),
+      );
+    }
+  }
+
+  static Future<void> _importBackup(BuildContext context) async {
+    final l10n = AppLocalizations.of(context);
+    final mode = await showDialog<BackupRestoreMode>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(l10n.backupImportConfirmTitle),
+        content: Text(l10n.backupImportConfirmBody),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: Text(l10n.cancelAction),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(context, BackupRestoreMode.merge),
+            child: Text(l10n.backupImportMerge),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, BackupRestoreMode.replace),
+            child: Text(l10n.backupImportReplace),
+          ),
+        ],
+      ),
+    );
+    if (mode == null || !context.mounted) return;
+
+    final picked = await FilePicker.pickFile(
+      type: FileType.custom,
+      allowedExtensions: const ['wkbackup', 'zip'],
+    );
+    final path = picked?.path;
+    if (path == null || !context.mounted) return;
+
+    try {
+      final scope = AppScope.of(context);
+      final service = BackupService(
+        products: scope.products,
+        settings: scope.settings,
+      );
+      final result = await service.restoreFromFile(path: path, mode: mode);
+      scope.refresh(syncReminders: true);
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(l10n.backupImportSuccess(result.importedProducts)),
+        ),
+      );
+    } on BackupException catch (e) {
+      if (!context.mounted) return;
+      final message = switch (e.code) {
+        BackupErrorCode.unsupportedVersion => l10n.backupImportUnsupported,
+        BackupErrorCode.corrupt ||
+        BackupErrorCode.missingManifest => l10n.backupImportCorrupt,
+        _ => l10n.errorGeneric,
+      };
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(message)));
+    } catch (_) {
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(l10n.errorGeneric)),
+      );
+    }
+  }
+
   static String _localeValue(Locale? locale) =>
       locale?.languageCode ?? 'system';
 
@@ -237,6 +387,71 @@ class SettingsScreen extends StatelessWidget {
       ThemeMode.dark => l10n.settingsOptionDark,
       ThemeMode.system => l10n.settingsOptionSystem,
     };
+  }
+}
+
+class _ProSettingsSection extends StatelessWidget {
+  const _ProSettingsSection({required this.entitlements});
+
+  final EntitlementService? entitlements;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final service = entitlements;
+    if (service == null) {
+      return _proBody(context, l10n, null);
+    }
+    return ListenableBuilder(
+      listenable: service,
+      builder: (context, _) => _proBody(context, l10n, service),
+    );
+  }
+
+  Widget _proBody(
+    BuildContext context,
+    AppLocalizations l10n,
+    EntitlementService? entitlements,
+  ) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _SectionHeader(l10n.settingsSectionPro),
+        ListTile(
+          title: Text(l10n.settingsProTitle),
+          subtitle: Text(
+            entitlements?.isPro == true
+                ? l10n.settingsProStatusPro
+                : l10n.settingsProStatusFree,
+          ),
+        ),
+        if (entitlements?.isPro != true) ...[
+          ListTile(
+            title: Text(l10n.settingsProBuy),
+            subtitle: Text(
+              entitlements?.priceLabel ?? l10n.settingsProPriceUnknown,
+            ),
+            trailing: entitlements?.busy == true
+                ? const SizedBox(
+                    width: 24,
+                    height: 24,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
+                : const Icon(Icons.workspace_premium_outlined),
+            onTap: entitlements?.busy == true
+                ? null
+                : () => purchaseProFromSettings(context),
+          ),
+          ListTile(
+            title: Text(l10n.settingsProRestore),
+            trailing: const Icon(Icons.restore),
+            onTap: entitlements?.busy == true
+                ? null
+                : () => restorePurchasesFromSettings(context),
+          ),
+        ],
+      ],
+    );
   }
 }
 

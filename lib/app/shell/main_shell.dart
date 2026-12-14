@@ -2,28 +2,70 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../l10n/app_localizations.dart';
+import '../app_scope.dart';
+import '../router/app_router.dart';
 
 /// Bottom-navigation shell for the four primary destinations.
-class MainShell extends StatelessWidget {
+///
+/// Listens at the root shell route so returning from full-screen overlays
+/// (add / details / edit) refreshes tab data that stays mounted in the stack.
+class MainShell extends StatefulWidget {
   const MainShell({required this.navigationShell, super.key});
 
   final StatefulNavigationShell navigationShell;
 
+  @override
+  State<MainShell> createState() => _MainShellState();
+}
+
+class _MainShellState extends State<MainShell> with RouteAware {
+  ModalRoute<void>? _route;
+
   void _onDestinationSelected(int index) {
-    navigationShell.goBranch(
+    widget.navigationShell.goBranch(
       index,
-      initialLocation: index == navigationShell.currentIndex,
+      initialLocation: index == widget.navigationShell.currentIndex,
     );
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final route = ModalRoute.of(context);
+    if (route != _route) {
+      if (_route != null) {
+        appRouteObserver.unsubscribe(this);
+      }
+      _route = route;
+      if (route is PageRoute) {
+        appRouteObserver.subscribe(this, route);
+      }
+    }
+  }
+
+  @override
+  void dispose() {
+    if (_route != null) {
+      appRouteObserver.unsubscribe(this);
+    }
+    super.dispose();
+  }
+
+  @override
+  void didPopNext() {
+    // Overlay (details/form) was popped — shell tabs are still mounted.
+    AppScope.of(context).products.refresh();
   }
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
+    final shell = widget.navigationShell;
 
     return Scaffold(
-      body: navigationShell,
+      body: shell,
       bottomNavigationBar: NavigationBar(
-        selectedIndex: navigationShell.currentIndex,
+        selectedIndex: shell.currentIndex,
         onDestinationSelected: _onDestinationSelected,
         destinations: [
           NavigationDestination(
@@ -48,6 +90,8 @@ class MainShell extends StatelessWidget {
           ),
         ],
       ),
+      // Ensure the system gesture/nav bar never covers the tab bar.
+      resizeToAvoidBottomInset: true,
     );
   }
 }

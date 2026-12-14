@@ -12,6 +12,7 @@
   "homeSummaryActive": "Still covered",
   "homeSummaryExpiring": "Ending soon",
   "homeSummaryExpired": "Already ended",
+  "homeSummaryArchived": "Archived",
   "homeUpcomingTitle": "Coming up soon",
   "homeUpcomingEmpty": "No warranties ending soon.",
   "productsTitle": "My stuff",
@@ -41,6 +42,54 @@
       "days": { "type": "int" }
     }
   },
+  "remindersFilterAll": "All",
+  "remindersFilterSoon": "Next 7 days",
+  "remindersFilterMonth": "Next 30 days",
+  "remindersFilterLater": "Later",
+  "remindersSectionThisWeek": "This week",
+  "remindersSectionThisMonth": "Later this month",
+  "remindersSectionFurther": "Further out",
+  "remindersFilterEmpty": "Nothing in this filter. Try All.",
+  "remindersFireAtLabel": "Reminder time",
+  "remindersOffsetBadge": "{days}d before end",
+  "@remindersOffsetBadge": {
+    "placeholders": {
+      "days": { "type": "int" }
+    }
+  },
+  "archiveTitle": "Archive",
+  "archiveEmpty": "No archived items. Deleted items show up here.",
+  "archiveRestoreAction": "Restore",
+  "archiveDeleteForeverAction": "Delete forever",
+  "archiveDeleteForeverTitle": "Delete forever?",
+  "archiveDeleteForeverBody": "This permanently removes the item and its photos from this phone. You can’t undo this.",
+  "archiveRestored": "Restored to My stuff",
+  "archiveDeletedForever": "Deleted forever",
+  "settingsArchive": "Archive",
+  "settingsArchiveSubtitle": "Restore or permanently delete items",
+  "settingsSectionBackup": "Backup",
+  "settingsBackupExport": "Export backup",
+  "settingsBackupExportSubtitle": "Save a copy of your items and photos",
+  "settingsBackupImport": "Restore backup",
+  "settingsBackupImportSubtitle": "Merge or replace data from a backup file",
+  "backupExportConfirmTitle": "Export backup?",
+  "backupExportConfirmBody": "The file may include purchase details, shop contacts, and receipt photos. Only share it with people you trust. Nothing is uploaded automatically.",
+  "backupExportAction": "Export",
+  "backupExportSuccess": "Backup ready to share or save",
+  "backupImportConfirmTitle": "Restore backup?",
+  "backupImportConfirmBody": "Choose how to apply the backup. Replace removes current items first. Merge keeps yours and adds or updates from the file.",
+  "backupImportMerge": "Merge",
+  "backupImportReplace": "Replace all",
+  "backupImportSuccess": "Restored {count} items",
+  "@backupImportSuccess": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
+  "backupImportUnsupported": "This backup file isn’t supported.",
+  "backupImportCorrupt": "That backup file looks damaged or incomplete.",
+  "shareProductAction": "Share",
+  "shareProductFooter": "Shared from Warranty Keeper",
   "notificationTitle": "Warranty ending soon",
   "notificationBodyToday": "Your {productName} warranty ends today.",
   "@notificationBodyToday": {
@@ -65,6 +114,13 @@
   "settingsSectionAppearance": "Look & language",
   "settingsSectionPreferences": "Defaults",
   "settingsSectionAbout": "About",
+  "settingsSectionPro": "Pro",
+  "settingsProTitle": "Warranty Keeper Pro",
+  "settingsProStatusFree": "Free plan",
+  "settingsProStatusPro": "Pro is on",
+  "settingsProBuy": "Get Pro",
+  "settingsProRestore": "Restore purchase",
+  "settingsProPriceUnknown": "Price shown by Google Play when available",
   "settingsCurrency": "Default currency",
   "settingsExpiringSoon": "Show as ending soon",
   "settingsExpiringSoonOption": "Within {days} days",
@@ -87,7 +143,26 @@
   "settingsSupport": "Support",
   "settingsSupportEmailCopied": "Support email copied",
   "privacyTitle": "Privacy",
-  "privacyBody": "Warranty Keeper keeps your purchase records, notes, and receipt photos on this phone only. There is no account and no cloud sync in this version.\n\nWe ask for camera access only when you take a photo, and notification access only so we can nudge you before a warranty end date you saved.\n\nAds or in-app purchase may be added later. If that happens, those services may collect data under their own policies, and this screen will be updated.\n\nYou can delete an item anytime to remove its details and photos from this app.",
+  "privacyBody": "Warranty Keeper keeps your purchase records, notes, and receipt photos on this phone only. There is no account and no cloud sync in this version.\n\nWe ask for camera access only when you take a photo, and notification access only so we can nudge you before a warranty end date you saved.\n\nOn the free plan, Google Mobile Ads may show a banner on some list screens. Optional Pro uses Google Play Billing. Those Google services may collect data under their own policies.\n\nYou can delete an item anytime to remove its details and photos from this app.",
+  "proUpgradeTitle": "Free plan limit",
+  "proLimitProducts": "Free plan can save up to {limit} items. Get Pro for unlimited items and no banner ads.",
+  "@proLimitProducts": {
+    "placeholders": {
+      "limit": { "type": "int" }
+    }
+  },
+  "proLimitAttachments": "Free plan allows up to {limit} photos per item. Get Pro for more.",
+  "@proLimitAttachments": {
+    "placeholders": {
+      "limit": { "type": "int" }
+    }
+  },
+  "proGoToSettings": "Open Pro settings",
+  "proBillingUnavailable": "Billing isn’t available on this device right now. Your items still work offline.",
+  "proProductUnavailable": "Pro isn’t set up in Google Play yet. Try Restore later, or keep using the free plan.",
+  "proPurchaseFailed": "Purchase didn’t finish. Please try again.",
+  "proRestoreSuccess": "Pro purchase restored.",
+  "proRestoreNone": "No Pro purchase found for this Google account.",
   "aboutTitle": "About",
   "aboutBody": "Warranty Keeper helps you keep track of what you bought, save receipt photos, and get a local reminder before coverage ends.\n\nIt is not a warranty provider, manufacturer portal, or insurance service. End dates come from what you enter—we don’t check brand rules.\n\nPublisher: {publisher}",
   "@aboutBody": {
@@ -104,14 +179,15 @@
   "closeAction": "Close",
   "loadingLabel": "Loading…",
   "errorGeneric": "Something went wrong. Please try again.",
-  "deleteProductTitle": "Delete this item?",
-  "deleteProductBody": "This removes the item and its photos from this phone.",
+  "deleteProductTitle": "Move to archive?",
+  "deleteProductBody": "The item leaves My stuff and goes to Archive. You can restore it later or delete it forever from Settings → Archive.",
+  "archiveAction": "Move to archive",
   "unsavedChangesTitle": "Leave without saving?",
   "unsavedChangesBody": "You have changes that aren’t saved yet.",
   "discardAction": "Leave",
   "keepEditingAction": "Keep editing",
   "productSaved": "Saved",
-  "productDeleted": "Deleted",
+  "productDeleted": "Moved to archive",
   "sectionProductInfo": "About the item",
   "sectionPurchaseInfo": "Purchase",
   "sectionWarranty": "Warranty",

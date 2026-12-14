@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 
 import '../../../core/files/attachment_store.dart';
+import '../../../core/monetization/entitlement_service.dart';
 import '../../../core/notifications/reminder_coordinator.dart';
 import '../../../core/notifications/reminder_planner.dart';
 import '../domain/attachment.dart';
@@ -16,20 +17,26 @@ class ProductsController extends ChangeNotifier {
     AttachmentStore? attachmentStore,
     this._reminders,
     this._reminderCopyBuilder,
+    this._entitlements,
   }) : _attachmentStore = attachmentStore ?? AttachmentStore();
 
   final ProductRepository _repository;
   final AttachmentStore _attachmentStore;
   final ReminderCoordinator? _reminders;
   ReminderCopyBuilder? _reminderCopyBuilder;
+  final EntitlementService? _entitlements;
 
   ProductRepository get repository => _repository;
   AttachmentStore get attachmentStore => _attachmentStore;
   ReminderCoordinator? get reminders => _reminders;
+  EntitlementService? get entitlements => _entitlements;
 
   void setReminderCopyBuilder(ReminderCopyBuilder builder) {
     _reminderCopyBuilder = builder;
   }
+
+  /// Force listening screens (Home / My stuff) to reload from the database.
+  void refresh() => notifyListeners();
 
   Future<List<ProductCategory>> listCategories() =>
       _repository.listCategories();
@@ -38,17 +45,24 @@ class ProductsController extends ChangeNotifier {
     ProductSort sort = ProductSort.updatedAtDesc,
     String? categoryId,
     String? searchQuery,
+    bool archivedOnly = false,
   }) {
     return _repository.listProducts(
       sort: sort,
       categoryId: categoryId,
       searchQuery: searchQuery,
+      archivedOnly: archivedOnly,
     );
   }
 
   Future<Product?> getProduct(String id) => _repository.getProduct(id);
 
   Future<Product> createProduct(NewProduct input) async {
+    final entitlements = _entitlements;
+    if (entitlements != null) {
+      final count = (await listProducts()).length;
+      entitlements.ensureCanCreateProduct(count);
+    }
     final product = await _repository.createProduct(input);
     await _syncReminders(product);
     notifyListeners();
@@ -62,12 +76,37 @@ class ProductsController extends ChangeNotifier {
     return updated;
   }
 
-  Future<void> deleteProduct(String id) async {
+  /// Moves the item to Archive and cancels its OS reminders.
+  Future<void> archiveProduct(String id) async {
     final existing = await _repository.getProduct(
       id,
       includeAttachments: false,
     );
-    final paths = await _repository.deleteProduct(id);
+    await _repository.archiveProduct(id);
+    if (existing != null) {
+      await _reminders?.cancelProduct(
+        id,
+        offsets: existing.reminderOffsetsDays,
+      );
+    }
+    notifyListeners();
+  }
+
+  Future<void> restoreProduct(String id) async {
+    await _repository.restoreProduct(id);
+    final restored = await _repository.getProduct(id);
+    if (restored != null) {
+      await _syncReminders(restored);
+    }
+    notifyListeners();
+  }
+
+  Future<void> permanentlyDeleteProduct(String id) async {
+    final existing = await _repository.getProduct(
+      id,
+      includeAttachments: false,
+    );
+    final paths = await _repository.permanentlyDeleteProduct(id);
     await _attachmentStore.deleteRelativePaths(paths);
     if (existing != null) {
       await _reminders?.cancelProduct(
@@ -85,6 +124,13 @@ class ProductsController extends ChangeNotifier {
     String? displayName,
     String? mimeType,
   }) async {
+    final entitlements = _entitlements;
+    if (entitlements != null) {
+      final product = await getProduct(productId);
+      final count = product?.attachments.length ?? 0;
+      entitlements.ensureCanAddAttachment(count);
+    }
+
     final stored = await _attachmentStore.importFile(
       sourcePath: sourcePath,
       productId: productId,

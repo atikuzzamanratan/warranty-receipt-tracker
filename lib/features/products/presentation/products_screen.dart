@@ -1,9 +1,13 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../app/app_scope.dart';
 import '../../../app/router/app_router.dart';
+import '../../../core/ui/screen_insets.dart';
 import '../../../l10n/app_localizations.dart';
+import '../../monetization/presentation/banner_ad_slot.dart';
 import '../../warranties/domain/calendar_date.dart';
 import '../../warranties/domain/warranty_calculator.dart';
 import '../../warranties/domain/warranty_status.dart';
@@ -11,8 +15,10 @@ import '../application/products_controller.dart';
 import '../domain/category.dart';
 import '../domain/product.dart';
 import '../domain/product_repository.dart';
+import 'category_icons.dart';
 import 'product_list_tile.dart';
 import 'product_l10n.dart';
+import 'products_filter_request.dart';
 
 class ProductsScreen extends StatefulWidget {
   const ProductsScreen({super.key});
@@ -21,17 +27,30 @@ class ProductsScreen extends StatefulWidget {
   State<ProductsScreen> createState() => _ProductsScreenState();
 }
 
-class _ProductsScreenState extends State<ProductsScreen> {
+class _ProductsScreenState extends State<ProductsScreen> with RouteAware {
   ProductsController? _controller;
   final _searchController = TextEditingController();
   String? _categoryId;
   WarrantyStatus? _status;
   ProductSort _sort = ProductSort.updatedAtDesc;
   late Future<_ProductsViewData> _future;
+  int _loadToken = 0;
+  Timer? _searchDebounce;
+  ModalRoute<void>? _route;
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
+    final route = ModalRoute.of(context);
+    if (route != _route) {
+      if (_route != null) {
+        appRouteObserver.unsubscribe(this);
+      }
+      _route = route;
+      if (route is PageRoute) {
+        appRouteObserver.subscribe(this, route);
+      }
+    }
     final controller = AppScope.of(context).products;
     if (!identical(_controller, controller)) {
       _controller?.removeListener(_reload);
@@ -39,18 +58,45 @@ class _ProductsScreenState extends State<ProductsScreen> {
       _controller!.addListener(_reload);
       _future = _load();
     }
+    if (ProductsFilterRequest.take((status) {
+      _status = status;
+      _categoryId = null;
+      _searchController.clear();
+    })) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        _reload();
+      });
+    }
   }
 
   @override
   void dispose() {
+    _searchDebounce?.cancel();
+    if (_route != null) {
+      appRouteObserver.unsubscribe(this);
+    }
     _controller?.removeListener(_reload);
     _searchController.dispose();
     super.dispose();
   }
 
+  @override
+  void didPopNext() {
+    _reload();
+  }
+
   void _reload() {
     if (!mounted) return;
-    setState(() => _future = _load());
+    setState(() {
+      _loadToken++;
+      _future = _load();
+    });
+  }
+
+  void _onSearchChanged(String _) {
+    _searchDebounce?.cancel();
+    _searchDebounce = Timer(const Duration(milliseconds: 280), _reload);
   }
 
   Future<_ProductsViewData> _load() async {
@@ -85,6 +131,7 @@ class _ProductsScreenState extends State<ProductsScreen> {
 
     return Scaffold(
       appBar: AppBar(title: Text(l10n.productsTitle)),
+      bottomNavigationBar: const BannerAdSlot(),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: () => context.push(AppRoutes.productNew),
         icon: const Icon(Icons.add),
@@ -111,10 +158,15 @@ class _ProductsScreenState extends State<ProductsScreen> {
                       ),
               ),
               textInputAction: TextInputAction.search,
-              onChanged: (_) => _reload(),
+              onChanged: _onSearchChanged,
+              onSubmitted: (_) {
+                _searchDebounce?.cancel();
+                _reload();
+              },
             ),
           ),
           FutureBuilder<_ProductsViewData>(
+            key: ValueKey('filters-$_loadToken'),
             future: _future,
             builder: (context, snapshot) {
               final categories =
@@ -171,6 +223,7 @@ class _ProductsScreenState extends State<ProductsScreen> {
           const SizedBox(height: 8),
           Expanded(
             child: FutureBuilder<_ProductsViewData>(
+              key: ValueKey('list-$_loadToken'),
               future: _future,
               builder: (context, snapshot) {
                 if (snapshot.connectionState == ConnectionState.waiting &&
@@ -207,12 +260,14 @@ class _ProductsScreenState extends State<ProductsScreen> {
                 }
 
                 return ListView.separated(
+                  padding: ScreenInsets.scrollWithFab(context: context),
                   itemCount: products.length,
                   separatorBuilder: (_, _) => const Divider(height: 1),
                   itemBuilder: (context, index) {
                     final product = products[index];
                     return ProductListTile(
                       product: product,
+                      index: index + 1,
                       expiringSoonDays: AppScope.of(context)
                           .settings
                           .expiringSoonDays,
@@ -252,6 +307,7 @@ class _ProductsScreenState extends State<ProductsScreen> {
             ),
             ...categories.map(
               (c) => ListTile(
+                leading: CategoryIconBadge(categoryId: c.id, size: 36),
                 title: Text(categoryLabel(l10n, c.id)),
                 onTap: () => Navigator.pop(context, _CategoryChoice(c.id)),
               ),

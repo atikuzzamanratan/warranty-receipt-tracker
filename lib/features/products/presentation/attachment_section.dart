@@ -5,7 +5,10 @@ import 'package:image_picker/image_picker.dart';
 
 import '../../../app/app_scope.dart';
 import '../../../core/files/attachment_store.dart';
+import '../../../core/monetization/free_tier_limit_exception.dart';
+import '../../../core/ui/screen_insets.dart';
 import '../../../l10n/app_localizations.dart';
+import '../../monetization/presentation/pro_upgrade_sheet.dart';
 import '../domain/attachment.dart';
 import '../domain/attachment_kind.dart';
 import 'product_l10n.dart';
@@ -128,6 +131,9 @@ class AttachmentSection extends StatelessWidget {
         displayName: file.name,
         mimeType: file.mimeType,
       );
+    } on FreeTierLimitException catch (e) {
+      if (!context.mounted) return;
+      await showFreeTierLimitDialog(context, e);
     } on AttachmentStoreException catch (e) {
       if (!context.mounted) return;
       final message = switch (e.kind) {
@@ -274,7 +280,9 @@ class _AttachmentPreviewPage extends StatelessWidget {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(title: Text(title)),
-      body: Center(child: InteractiveViewer(child: Image.file(file))),
+      body: BottomSafeArea(
+        child: Center(child: InteractiveViewer(child: Image.file(file))),
+      ),
     );
   }
 }

@@ -3,6 +3,7 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:go_router/go_router.dart';
 
 import '../core/database/app_database.dart';
+import '../core/monetization/entitlement_service.dart';
 import '../core/notifications/reminder_coordinator.dart';
 import '../core/settings/app_settings_store.dart';
 import '../features/products/application/products_controller.dart';
@@ -19,6 +20,7 @@ class WarrantyKeeperApp extends StatefulWidget {
     required this.settings,
     this.products,
     this.reminders,
+    this.entitlements,
     this.router,
     super.key,
   });
@@ -27,6 +29,7 @@ class WarrantyKeeperApp extends StatefulWidget {
   final AppSettingsStore settings;
   final ProductsController? products;
   final ReminderCoordinator? reminders;
+  final EntitlementService? entitlements;
   final GoRouter? router;
 
   @override
@@ -37,23 +40,44 @@ class _WarrantyKeeperAppState extends State<WarrantyKeeperApp>
     with WidgetsBindingObserver {
   late final GoRouter _router = widget.router ?? createAppRouter();
   late final ReminderCoordinator? _reminders = widget.reminders;
+  late final EntitlementService? _entitlements = widget.entitlements;
   late final ProductsController _products =
       widget.products ??
       ProductsController(
         DriftProductRepository(widget.database),
         reminders: _reminders,
+        entitlements: _entitlements,
       );
 
-  void _refresh() {
+  bool _reminderSyncScheduled = false;
+
+  /// Rebuild theme/locale. Optionally reschedule reminders (locale/time/offsets).
+  void _refresh({bool syncReminders = false}) {
     setState(() {});
-    _syncReminderConfig();
+    if (syncReminders) {
+      _scheduleReminderSync();
+    }
+  }
+
+  void _scheduleReminderSync() {
+    if (_reminderSyncScheduled) return;
+    _reminderSyncScheduled = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      _reminderSyncScheduled = false;
+      await _syncReminderConfig();
+    });
   }
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    WidgetsBinding.instance.addPostFrameCallback((_) => _syncReminderConfig());
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      try {
+        await _entitlements?.initialize();
+      } catch (_) {}
+      await _syncReminderConfig();
+    });
   }
 
   Future<void> _syncReminderConfig() async {
@@ -88,7 +112,7 @@ class _WarrantyKeeperAppState extends State<WarrantyKeeperApp>
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
-      _products.reconcileReminders();
+      _scheduleReminderSync();
     }
   }
 
@@ -97,6 +121,9 @@ class _WarrantyKeeperAppState extends State<WarrantyKeeperApp>
     WidgetsBinding.instance.removeObserver(this);
     if (widget.products == null) {
       _products.dispose();
+    }
+    if (widget.entitlements == null) {
+      _entitlements?.dispose();
     }
     super.dispose();
   }
@@ -108,6 +135,7 @@ class _WarrantyKeeperAppState extends State<WarrantyKeeperApp>
       settings: widget.settings,
       products: _products,
       reminders: _reminders,
+      entitlements: _entitlements,
       refresh: _refresh,
       child: MaterialApp.router(
         onGenerateTitle: (context) => AppLocalizations.of(context).appTitle,

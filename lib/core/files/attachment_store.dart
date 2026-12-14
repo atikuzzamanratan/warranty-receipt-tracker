@@ -77,6 +77,20 @@ class AttachmentStore {
     );
   }
 
+  /// Writes [bytes] to an app-private relative path (used by backup restore).
+  Future<void> writeRelativeBytes({
+    required String relativePath,
+    required List<int> bytes,
+  }) async {
+    final normalized = p.normalize(relativePath).replaceAll('\\', '/');
+    if (normalized.contains('..') || !normalized.startsWith('attachments/')) {
+      throw ArgumentError('Invalid attachment path');
+    }
+    final destination = await resolveFile(normalized);
+    await destination.parent.create(recursive: true);
+    await destination.writeAsBytes(bytes, flush: true);
+  }
+
   Future<void> deleteRelativePaths(Iterable<String> relativePaths) async {
     for (final relative in relativePaths) {
       try {

@@ -29,6 +29,7 @@ void main() {
     expect(await database.readMeta('user_note'), 'keep-me');
     expect(await database.readMeta('schema_initialized_at'), isNotNull);
     expect(await database.readMeta('migrated_to_v2_at'), isNotNull);
+    expect(await database.readMeta('migrated_to_v3_at'), isNotNull);
 
     final categories = await database.select(database.categories).get();
     expect(categories, hasLength(BuiltInCategoryIds.all.length));
@@ -43,6 +44,10 @@ void main() {
       ),
     );
     expect(created.name, 'Post-migration item');
+    expect(created.isArchived, isFalse);
+
+    await repo.archiveProduct(created.id);
+    expect((await repo.getProduct(created.id))?.isArchived, isTrue);
 
     await database.close();
   });

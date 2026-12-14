@@ -14,7 +14,8 @@ part 'app_database.g.dart';
 /// Schema version history:
 /// - 1: Foundation stub (`app_meta` only).
 /// - 2: Categories, products, attachments + built-in category seed.
-const int kAppDatabaseSchemaVersion = 2;
+/// - 3: Soft-delete archive (`products.archived_at`).
+const int kAppDatabaseSchemaVersion = 3;
 
 @DriftDatabase(tables: [AppMeta, Categories, Products, Attachments])
 class AppDatabase extends _$AppDatabase {
@@ -41,6 +42,17 @@ class AppDatabase extends _$AppDatabase {
         await seedBuiltInCategories(this);
         await writeMeta(
           'migrated_to_v2_at',
+          DateTime.now().toUtc().toIso8601String(),
+        );
+      }
+      if (from < 3) {
+        // Fresh v2→v3 installs need the column; v1→v3 createTable already
+        // includes archivedAt from the current table definition.
+        if (from >= 2) {
+          await m.addColumn(products, products.archivedAt);
+        }
+        await writeMeta(
+          'migrated_to_v3_at',
           DateTime.now().toUtc().toIso8601String(),
         );
       }

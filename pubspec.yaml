@@ -26,6 +26,11 @@ dependencies:
   flutter_local_notifications: ^23.0.4
   timezone: ^0.11.2
   flutter_timezone: ^5.1.1
+  google_mobile_ads: ^9.3.0
+  in_app_purchase: ^3.3.2
+  share_plus: ^13.3.1
+  file_picker: ^13.6.3
+  archive: ^4.7.1
 
 dev_dependencies:
   flutter_test:
@@ -36,7 +41,17 @@ dev_dependencies:
   sqlite3: ^2.9.4
   path_provider_platform_interface: ^2.1.3
   plugin_platform_interface: ^2.1.8
+  flutter_launcher_icons: ^0.14.4
 
 flutter:
   uses-material-design: true
   generate: true
+  assets:
+    - assets/branding/
+
+flutter_launcher_icons:
+  android: true
+  ios: false
+  image_path: assets/branding/app_icon.jpg
+  adaptive_icon_background: "#0F6B5C"
+  adaptive_icon_foreground: assets/branding/app_icon.jpg

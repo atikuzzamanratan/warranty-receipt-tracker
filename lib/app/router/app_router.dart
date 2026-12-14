@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../features/dashboard/presentation/home_screen.dart';
+import '../../features/products/presentation/archive_screen.dart';
 import '../../features/products/presentation/product_details_screen.dart';
 import '../../features/products/presentation/product_form_screen.dart';
 import '../../features/products/presentation/products_screen.dart';
@@ -14,6 +15,10 @@ import '../shell/main_shell.dart';
 
 final GlobalKey<NavigatorState> rootNavigatorKey = GlobalKey<NavigatorState>();
 
+/// Notifies shell tabs when a full-screen route (add/details/edit) is popped.
+final RouteObserver<ModalRoute<void>> appRouteObserver =
+    RouteObserver<ModalRoute<void>>();
+
 abstract final class AppRoutes {
   static const home = '/';
   static const products = '/products';
@@ -21,6 +26,7 @@ abstract final class AppRoutes {
   static const settings = '/settings';
   static const privacy = '/settings/privacy';
   static const about = '/settings/about';
+  static const archive = '/settings/archive';
   static const productNew = '/products/new';
 
   static String productDetails(String id) => '/products/$id';
@@ -31,6 +37,7 @@ GoRouter createAppRouter() {
   return GoRouter(
     navigatorKey: rootNavigatorKey,
     initialLocation: AppRoutes.home,
+    observers: [appRouteObserver],
     routes: [
       StatefulShellRoute.indexedStack(
         builder: (context, state, navigationShell) {
@@ -89,11 +96,18 @@ GoRouter createAppRouter() {
       ),
       GoRoute(
         parentNavigatorKey: rootNavigatorKey,
+        path: AppRoutes.archive,
+        name: 'archive',
+        builder: (context, state) => const ArchiveScreen(),
+      ),
+      GoRoute(
+        parentNavigatorKey: rootNavigatorKey,
         path: AppRoutes.productNew,
         name: 'product-new',
         builder: (context, state) => const ProductFormScreen(),
       ),
       GoRoute(
+        // Keep shell mounted underneath so Home/My stuff can refresh on pop.
         parentNavigatorKey: rootNavigatorKey,
         path: '/products/:id',
         name: 'product-details',

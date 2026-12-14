@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../../core/ui/screen_insets.dart';
 import '../../../l10n/app_localizations.dart';
 
 class PrivacyScreen extends StatelessWidget {
@@ -10,11 +11,13 @@ class PrivacyScreen extends StatelessWidget {
     final l10n = AppLocalizations.of(context);
     return Scaffold(
       appBar: AppBar(title: Text(l10n.privacyTitle)),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.all(16),
-        child: Text(
-          l10n.privacyBody,
-          style: Theme.of(context).textTheme.bodyLarge,
+      body: BottomSafeArea(
+        child: SingleChildScrollView(
+          padding: ScreenInsets.scroll(context: context),
+          child: Text(
+            l10n.privacyBody,
+            style: Theme.of(context).textTheme.bodyLarge,
+          ),
         ),
       ),
     );

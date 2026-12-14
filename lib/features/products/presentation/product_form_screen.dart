@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 
@@ -6,7 +7,10 @@ import '../../../app/app_info.dart';
 import '../../../app/app_scope.dart';
 import '../../../app/router/app_router.dart';
 import '../../../core/database/built_in_categories.dart';
+import '../../../core/monetization/free_tier_limit_exception.dart';
+import '../../../core/ui/screen_insets.dart';
 import '../../../l10n/app_localizations.dart';
+import '../../monetization/presentation/pro_upgrade_sheet.dart';
 import '../../warranties/domain/calendar_date.dart';
 import '../../warranties/domain/reminder_schedule.dart';
 import '../../warranties/domain/warranty_calculator.dart';
@@ -17,6 +21,7 @@ import '../../warranties/domain/warranty_validator.dart';
 import '../domain/category.dart';
 import '../domain/product.dart';
 import 'attachment_section.dart';
+import 'category_icons.dart';
 import 'product_l10n.dart';
 
 class ProductFormScreen extends StatefulWidget {
@@ -158,6 +163,49 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
 
   void _markDirty() {
     if (!_dirty) setState(() => _dirty = true);
+  }
+
+  static const int _maxDurationValue = 120;
+
+  int get _durationValue {
+    final parsed = int.tryParse(_durationController.text.trim());
+    if (parsed == null || parsed < 1) return 1;
+    if (parsed > _maxDurationValue) return _maxDurationValue;
+    return parsed;
+  }
+
+  void _bumpDuration(int delta) {
+    final next = (_durationValue + delta).clamp(1, _maxDurationValue);
+    _setDurationText('$next');
+  }
+
+  void _setDurationText(String raw) {
+    final digits = raw.replaceAll(RegExp(r'[^0-9]'), '');
+    if (digits.isEmpty) {
+      _durationController.value = const TextEditingValue(
+        text: '',
+        selection: TextSelection.collapsed(offset: 0),
+      );
+      setState(() => _dirty = true);
+      return;
+    }
+    var value = int.tryParse(digits) ?? 0;
+    if (value < 0) value = 0;
+    if (value > _maxDurationValue) value = _maxDurationValue;
+    // Disallow 0 / negative as a committed value — keep typing empty briefly,
+    // but steppers and blur normalize to at least 1.
+    final text = value == 0 ? '' : '$value';
+    _durationController.value = TextEditingValue(
+      text: text,
+      selection: TextSelection.collapsed(offset: text.length),
+    );
+    setState(() => _dirty = true);
+  }
+
+  void _normalizeDurationField() {
+    if (_durationController.text.trim().isEmpty || _durationValue < 1) {
+      _setDurationText('1');
+    }
   }
 
   CalendarDate? get _previewExpiry {
@@ -322,7 +370,8 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
         _dirty = false;
         ScaffoldMessenger.of(context)
             .showSnackBar(SnackBar(content: Text(l10n.productSaved)));
-        context.go(AppRoutes.productDetails(created.id));
+        // Keep shell under details so the user can go back.
+        context.pushReplacement(AppRoutes.productDetails(created.id));
         return;
       }
 
@@ -331,6 +380,9 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
       ScaffoldMessenger.of(context)
           .showSnackBar(SnackBar(content: Text(l10n.productSaved)));
       context.pop();
+    } on FreeTierLimitException catch (error) {
+      if (!mounted) return;
+      await showFreeTierLimitDialog(context, error);
     } catch (_) {
       if (!mounted) return;
       ScaffoldMessenger.of(context)
@@ -377,338 +429,426 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
             },
           ),
         ),
-        body: _loading
-            ? Center(child: Text(l10n.loadingLabel))
-            : _loadError != null
-            ? Center(child: Text(l10n.errorGeneric))
-            : Form(
-                key: _formKey,
-                child: ListView(
-                  padding: const EdgeInsets.all(16),
-                  children: [
-                    Text(
-                      l10n.sectionProductInfo,
-                      style: Theme.of(context).textTheme.titleMedium,
-                    ),
-                    const SizedBox(height: 8),
-                    TextFormField(
-                      controller: _nameController,
-                      decoration: InputDecoration(
-                        labelText: '${l10n.fieldName} *',
+        body: BottomSafeArea(
+          child: _loading
+              ? Center(child: Text(l10n.loadingLabel))
+              : _loadError != null
+              ? Center(child: Text(l10n.errorGeneric))
+              : Form(
+                  key: _formKey,
+                  child: ListView(
+                    padding: ScreenInsets.scroll(context: context),
+                    children: [
+                      Text(
+                        l10n.sectionProductInfo,
+                        style: Theme.of(context).textTheme.titleMedium,
                       ),
-                      textCapitalization: TextCapitalization.sentences,
-                      onChanged: (_) => _markDirty(),
-                      validator: (value) {
-                        if (value == null || value.trim().isEmpty) {
-                          return l10n.validationNameBlank;
-                        }
-                        return null;
-                      },
-                    ),
-                    const SizedBox(height: 12),
-                    DropdownButtonFormField<String>(
-                      // ignore: deprecated_member_use
-                      value: _categoryId,
-                      decoration: InputDecoration(
-                        labelText: '${l10n.fieldCategory} *',
+                      const SizedBox(height: 8),
+                      TextFormField(
+                        controller: _nameController,
+                        decoration: InputDecoration(
+                          labelText: '${l10n.fieldName} *',
+                        ),
+                        textCapitalization: TextCapitalization.sentences,
+                        onChanged: (_) => _markDirty(),
+                        validator: (value) {
+                          if (value == null || value.trim().isEmpty) {
+                            return l10n.validationNameBlank;
+                          }
+                          return null;
+                        },
                       ),
-                      items: _categories
-                          .map(
-                            (c) => DropdownMenuItem(
-                              value: c.id,
-                              child: Text(categoryLabel(l10n, c.id)),
-                            ),
-                          )
-                          .toList(),
-                      onChanged: (value) {
-                        if (value == null) return;
-                        setState(() {
-                          _categoryId = value;
-                          _dirty = true;
-                        });
-                      },
-                    ),
-                    const SizedBox(height: 12),
-                    TextFormField(
-                      controller: _brandController,
-                      decoration: InputDecoration(
-                        labelText: '${l10n.fieldBrand} (${l10n.optionalLabel})',
-                      ),
-                      onChanged: (_) => _markDirty(),
-                    ),
-                    const SizedBox(height: 12),
-                    TextFormField(
-                      controller: _modelController,
-                      decoration: InputDecoration(
-                        labelText: '${l10n.fieldModel} (${l10n.optionalLabel})',
-                      ),
-                      onChanged: (_) => _markDirty(),
-                    ),
-                    const SizedBox(height: 12),
-                    TextFormField(
-                      controller: _serialController,
-                      decoration: InputDecoration(
-                        labelText:
-                            '${l10n.fieldSerialNumber} (${l10n.optionalLabel})',
-                      ),
-                      onChanged: (_) => _markDirty(),
-                    ),
-                    const SizedBox(height: 24),
-                    Text(
-                      l10n.sectionPurchaseInfo,
-                      style: Theme.of(context).textTheme.titleMedium,
-                    ),
-                    const SizedBox(height: 8),
-                    ListTile(
-                      contentPadding: EdgeInsets.zero,
-                      title: Text('${l10n.fieldPurchaseDate} *'),
-                      subtitle: Text(
-                        dateFormat.format(_purchaseDate.toDateTimeLocal()),
-                      ),
-                      trailing: const Icon(Icons.calendar_today),
-                      onTap: () => _pickDate(purchase: true),
-                    ),
-                    TextFormField(
-                      controller: _priceController,
-                      decoration: InputDecoration(
-                        labelText:
-                            '${l10n.fieldPurchasePrice} (${l10n.optionalLabel})',
-                      ),
-                      keyboardType: const TextInputType.numberWithOptions(
-                        decimal: true,
-                      ),
-                      onChanged: (_) => _markDirty(),
-                    ),
-                    const SizedBox(height: 12),
-                    TextFormField(
-                      controller: _currencyController,
-                      decoration: InputDecoration(
-                        labelText:
-                            '${l10n.fieldCurrency} (${l10n.optionalLabel})',
-                      ),
-                      textCapitalization: TextCapitalization.characters,
-                      onChanged: (_) => _markDirty(),
-                    ),
-                    const SizedBox(height: 12),
-                    TextFormField(
-                      controller: _sellerNameController,
-                      decoration: InputDecoration(
-                        labelText:
-                            '${l10n.fieldSellerName} (${l10n.optionalLabel})',
-                      ),
-                      onChanged: (_) => _markDirty(),
-                    ),
-                    const SizedBox(height: 12),
-                    TextFormField(
-                      controller: _sellerPhoneController,
-                      decoration: InputDecoration(
-                        labelText:
-                            '${l10n.fieldSellerPhone} (${l10n.optionalLabel})',
-                      ),
-                      keyboardType: TextInputType.phone,
-                      onChanged: (_) => _markDirty(),
-                    ),
-                    const SizedBox(height: 12),
-                    TextFormField(
-                      controller: _sellerAddressController,
-                      decoration: InputDecoration(
-                        labelText:
-                            '${l10n.fieldSellerAddress} (${l10n.optionalLabel})',
-                      ),
-                      onChanged: (_) => _markDirty(),
-                    ),
-                    const SizedBox(height: 24),
-                    Text(
-                      l10n.sectionWarranty,
-                      style: Theme.of(context).textTheme.titleMedium,
-                    ),
-                    const SizedBox(height: 8),
-                    ...WarrantyMode.values.map(
-                      (mode) => RadioListTile<WarrantyMode>(
-                        contentPadding: EdgeInsets.zero,
-                        title: Text(warrantyModeLabel(l10n, mode)),
-                        value: mode,
+                      const SizedBox(height: 12),
+                      DropdownButtonFormField<String>(
                         // ignore: deprecated_member_use
-                        groupValue: _mode,
-                        // ignore: deprecated_member_use
+                        value: _categoryId,
+                        decoration: InputDecoration(
+                          labelText: '${l10n.fieldCategory} *',
+                        ),
+                        items: _categories
+                            .map(
+                              (c) => DropdownMenuItem(
+                                value: c.id,
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Icon(categoryIcon(c.id), size: 20),
+                                    const SizedBox(width: 8),
+                                    Flexible(
+                                      child: Text(
+                                        categoryLabel(l10n, c.id),
+                                        overflow: TextOverflow.ellipsis,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            )
+                            .toList(),
                         onChanged: (value) {
                           if (value == null) return;
                           setState(() {
-                            _mode = value;
+                            _categoryId = value;
                             _dirty = true;
                           });
                         },
                       ),
-                    ),
-                    if (_mode == WarrantyMode.duration) ...[
-                      Row(
-                        children: [
-                          Expanded(
-                            child: TextFormField(
-                              controller: _durationController,
-                              decoration: InputDecoration(
-                                labelText: l10n.fieldDurationValue,
-                              ),
-                              keyboardType: TextInputType.number,
-                              onChanged: (_) {
-                                _markDirty();
-                                setState(() {});
-                              },
-                            ),
-                          ),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child:
-                                DropdownButtonFormField<WarrantyDurationUnit>(
-                                  // ignore: deprecated_member_use
-                                  value: _durationUnit,
-                                  decoration: InputDecoration(
-                                    labelText: l10n.fieldDurationUnit,
-                                  ),
-                                  items: WarrantyDurationUnit.values
-                                      .map(
-                                        (unit) => DropdownMenuItem(
-                                          value: unit,
-                                          child: Text(
-                                            durationUnitLabel(l10n, unit),
-                                          ),
-                                        ),
-                                      )
-                                      .toList(),
-                                  onChanged: (value) {
-                                    if (value == null) return;
-                                    setState(() {
-                                      _durationUnit = value;
-                                      _dirty = true;
-                                    });
-                                  },
-                                ),
-                          ),
-                        ],
+                      const SizedBox(height: 12),
+                      TextFormField(
+                        controller: _brandController,
+                        decoration: InputDecoration(
+                          labelText:
+                              '${l10n.fieldBrand} (${l10n.optionalLabel})',
+                        ),
+                        onChanged: (_) => _markDirty(),
                       ),
-                    ],
-                    if (_mode == WarrantyMode.manualExpiry)
+                      const SizedBox(height: 12),
+                      TextFormField(
+                        controller: _modelController,
+                        decoration: InputDecoration(
+                          labelText:
+                              '${l10n.fieldModel} (${l10n.optionalLabel})',
+                        ),
+                        onChanged: (_) => _markDirty(),
+                      ),
+                      const SizedBox(height: 12),
+                      TextFormField(
+                        controller: _serialController,
+                        decoration: InputDecoration(
+                          labelText:
+                              '${l10n.fieldSerialNumber} (${l10n.optionalLabel})',
+                        ),
+                        onChanged: (_) => _markDirty(),
+                      ),
+                      const SizedBox(height: 24),
+                      Text(
+                        l10n.sectionPurchaseInfo,
+                        style: Theme.of(context).textTheme.titleMedium,
+                      ),
+                      const SizedBox(height: 8),
                       ListTile(
                         contentPadding: EdgeInsets.zero,
-                        title: Text('${l10n.fieldManualExpiry} *'),
+                        title: Text('${l10n.fieldPurchaseDate} *'),
                         subtitle: Text(
-                          _manualExpiry == null
-                              ? l10n.requiredField
-                              : dateFormat.format(
-                                  _manualExpiry!.toDateTimeLocal(),
-                                ),
+                          dateFormat.format(_purchaseDate.toDateTimeLocal()),
                         ),
                         trailing: const Icon(Icons.calendar_today),
-                        onTap: () => _pickDate(purchase: false),
+                        onTap: () => _pickDate(purchase: true),
                       ),
-                    if (_previewExpiry != null) ...[
+                      TextFormField(
+                        controller: _priceController,
+                        decoration: InputDecoration(
+                          labelText:
+                              '${l10n.fieldPurchasePrice} (${l10n.optionalLabel})',
+                        ),
+                        keyboardType: const TextInputType.numberWithOptions(
+                          decimal: true,
+                        ),
+                        onChanged: (_) => _markDirty(),
+                      ),
+                      const SizedBox(height: 12),
+                      TextFormField(
+                        controller: _currencyController,
+                        decoration: InputDecoration(
+                          labelText:
+                              '${l10n.fieldCurrency} (${l10n.optionalLabel})',
+                        ),
+                        textCapitalization: TextCapitalization.characters,
+                        onChanged: (_) => _markDirty(),
+                      ),
+                      const SizedBox(height: 12),
+                      TextFormField(
+                        controller: _sellerNameController,
+                        decoration: InputDecoration(
+                          labelText:
+                              '${l10n.fieldSellerName} (${l10n.optionalLabel})',
+                        ),
+                        onChanged: (_) => _markDirty(),
+                      ),
+                      const SizedBox(height: 12),
+                      TextFormField(
+                        controller: _sellerPhoneController,
+                        decoration: InputDecoration(
+                          labelText:
+                              '${l10n.fieldSellerPhone} (${l10n.optionalLabel})',
+                        ),
+                        keyboardType: TextInputType.phone,
+                        onChanged: (_) => _markDirty(),
+                      ),
+                      const SizedBox(height: 12),
+                      TextFormField(
+                        controller: _sellerAddressController,
+                        decoration: InputDecoration(
+                          labelText:
+                              '${l10n.fieldSellerAddress} (${l10n.optionalLabel})',
+                        ),
+                        onChanged: (_) => _markDirty(),
+                      ),
+                      const SizedBox(height: 24),
+                      Text(
+                        l10n.sectionWarranty,
+                        style: Theme.of(context).textTheme.titleMedium,
+                      ),
+                      const SizedBox(height: 8),
+                      ...WarrantyMode.values.map(
+                        (mode) => RadioListTile<WarrantyMode>(
+                          contentPadding: EdgeInsets.zero,
+                          title: Text(warrantyModeLabel(l10n, mode)),
+                          value: mode,
+                          // ignore: deprecated_member_use
+                          groupValue: _mode,
+                          // ignore: deprecated_member_use
+                          onChanged: (value) {
+                            if (value == null) return;
+                            setState(() {
+                              _mode = value;
+                              _dirty = true;
+                            });
+                          },
+                        ),
+                      ),
+                      if (_mode == WarrantyMode.duration) ...[
+                        Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Expanded(
+                              child: TextFormField(
+                                controller: _durationController,
+                                keyboardType: TextInputType.number,
+                                inputFormatters: [
+                                  FilteringTextInputFormatter.digitsOnly,
+                                  LengthLimitingTextInputFormatter(3),
+                                ],
+                                decoration: InputDecoration(
+                                  labelText: l10n.fieldDurationValue,
+                                  suffixIcon: Column(
+                                    mainAxisAlignment: MainAxisAlignment.center,
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      IconButton(
+                                        visualDensity: VisualDensity.compact,
+                                        padding: EdgeInsets.zero,
+                                        constraints: const BoxConstraints(
+                                          minWidth: 32,
+                                          minHeight: 24,
+                                        ),
+                                        icon: const Icon(
+                                          Icons.keyboard_arrow_up,
+                                          size: 22,
+                                        ),
+                                        onPressed:
+                                            _durationValue >= _maxDurationValue
+                                            ? null
+                                            : () => _bumpDuration(1),
+                                      ),
+                                      IconButton(
+                                        visualDensity: VisualDensity.compact,
+                                        padding: EdgeInsets.zero,
+                                        constraints: const BoxConstraints(
+                                          minWidth: 32,
+                                          minHeight: 24,
+                                        ),
+                                        icon: const Icon(
+                                          Icons.keyboard_arrow_down,
+                                          size: 22,
+                                        ),
+                                        onPressed: _durationValue <= 1
+                                            ? null
+                                            : () => _bumpDuration(-1),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                onChanged: (value) {
+                                  // Strip anything that slipped through; clamp max.
+                                  final digits = value.replaceAll(
+                                    RegExp(r'[^0-9]'),
+                                    '',
+                                  );
+                                  if (digits != value) {
+                                    _setDurationText(digits);
+                                    return;
+                                  }
+                                  final parsed = int.tryParse(digits);
+                                  if (parsed != null &&
+                                      parsed > _maxDurationValue) {
+                                    _setDurationText('$_maxDurationValue');
+                                    return;
+                                  }
+                                  _markDirty();
+                                  setState(() {});
+                                },
+                                onEditingComplete: _normalizeDurationField,
+                                onTapOutside: (_) => _normalizeDurationField(),
+                                validator: (value) {
+                                  final parsed = int.tryParse(
+                                    value?.trim() ?? '',
+                                  );
+                                  if (parsed == null || parsed < 1) {
+                                    return l10n.validationDurationInvalid;
+                                  }
+                                  return null;
+                                },
+                              ),
+                            ),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child:
+                                  DropdownButtonFormField<WarrantyDurationUnit>(
+                                    // ignore: deprecated_member_use
+                                    value: _durationUnit,
+                                    decoration: InputDecoration(
+                                      labelText: l10n.fieldDurationUnit,
+                                    ),
+                                    items: WarrantyDurationUnit.values
+                                        .map(
+                                          (unit) => DropdownMenuItem(
+                                            value: unit,
+                                            child: Text(
+                                              durationUnitLabel(l10n, unit),
+                                            ),
+                                          ),
+                                        )
+                                        .toList(),
+                                    onChanged: (value) {
+                                      if (value == null) return;
+                                      setState(() {
+                                        _durationUnit = value;
+                                        _dirty = true;
+                                      });
+                                    },
+                                  ),
+                            ),
+                          ],
+                        ),
+                      ],
+                      if (_mode == WarrantyMode.manualExpiry)
+                        ListTile(
+                          contentPadding: EdgeInsets.zero,
+                          title: Text('${l10n.fieldManualExpiry} *'),
+                          subtitle: Text(
+                            _manualExpiry == null
+                                ? l10n.requiredField
+                                : dateFormat.format(
+                                    _manualExpiry!.toDateTimeLocal(),
+                                  ),
+                          ),
+                          trailing: const Icon(Icons.calendar_today),
+                          onTap: () => _pickDate(purchase: false),
+                        ),
+                      if (_previewExpiry != null) ...[
+                        const SizedBox(height: 8),
+                        Text(
+                          '${l10n.fieldExpiryPreview}: '
+                          '${dateFormat.format(_previewExpiry!.toDateTimeLocal())}',
+                          style: Theme.of(context).textTheme.bodyLarge,
+                        ),
+                      ],
                       const SizedBox(height: 8),
                       Text(
-                        '${l10n.fieldExpiryPreview}: '
-                        '${dateFormat.format(_previewExpiry!.toDateTimeLocal())}',
-                        style: Theme.of(context).textTheme.bodyLarge,
+                        l10n.expiryExplanation,
+                        style: Theme.of(context).textTheme.bodySmall,
                       ),
-                    ],
-                    const SizedBox(height: 8),
-                    Text(
-                      l10n.expiryExplanation,
-                      style: Theme.of(context).textTheme.bodySmall,
-                    ),
-                    const SizedBox(height: 12),
-                    TextFormField(
-                      controller: _warrantyNotesController,
-                      decoration: InputDecoration(
-                        labelText:
-                            '${l10n.fieldWarrantyNotes} (${l10n.optionalLabel})',
+                      const SizedBox(height: 12),
+                      TextFormField(
+                        controller: _warrantyNotesController,
+                        decoration: InputDecoration(
+                          labelText:
+                              '${l10n.fieldWarrantyNotes} (${l10n.optionalLabel})',
+                        ),
+                        maxLines: 2,
+                        onChanged: (_) => _markDirty(),
                       ),
-                      maxLines: 2,
-                      onChanged: (_) => _markDirty(),
-                    ),
-                    const SizedBox(height: 24),
-                    Text(
-                      l10n.sectionReminders,
-                      style: Theme.of(context).textTheme.titleMedium,
-                    ),
-                    SwitchListTile(
-                      contentPadding: EdgeInsets.zero,
-                      title: Text(l10n.fieldReminderEnabled),
-                      value: _reminderEnabled,
-                      onChanged: (value) {
-                        setState(() {
-                          _reminderEnabled = value;
-                          _dirty = true;
-                        });
-                      },
-                    ),
-                    if (_reminderEnabled)
-                      Wrap(
-                        spacing: 8,
-                        children: [
-                          for (final days
-                              in AppInfo.supportedReminderOffsetsDays)
-                            FilterChip(
-                              label: Text(
-                                l10n.settingsReminderOffsetDays(days),
-                              ),
-                              selected: _reminderOffsetsDays.contains(days),
-                              onSelected: (selected) {
-                                setState(() {
-                                  if (selected) {
-                                    if (!_reminderOffsetsDays.contains(days)) {
+                      const SizedBox(height: 24),
+                      Text(
+                        l10n.sectionReminders,
+                        style: Theme.of(context).textTheme.titleMedium,
+                      ),
+                      SwitchListTile(
+                        contentPadding: EdgeInsets.zero,
+                        title: Text(l10n.fieldReminderEnabled),
+                        value: _reminderEnabled,
+                        onChanged: (value) {
+                          setState(() {
+                            _reminderEnabled = value;
+                            _dirty = true;
+                          });
+                        },
+                      ),
+                      if (_reminderEnabled)
+                        Wrap(
+                          spacing: 8,
+                          children: [
+                            for (final days
+                                in AppInfo.supportedReminderOffsetsDays)
+                              FilterChip(
+                                label: Text(
+                                  l10n.settingsReminderOffsetDays(days),
+                                ),
+                                selected: _reminderOffsetsDays.contains(days),
+                                onSelected: (selected) {
+                                  setState(() {
+                                    if (selected) {
+                                      if (!_reminderOffsetsDays.contains(
+                                        days,
+                                      )) {
+                                        _reminderOffsetsDays = [
+                                          ..._reminderOffsetsDays,
+                                          days,
+                                        ]..sort((a, b) => b.compareTo(a));
+                                      }
+                                    } else if (_reminderOffsetsDays.length >
+                                        1) {
                                       _reminderOffsetsDays = [
                                         ..._reminderOffsetsDays,
-                                        days,
-                                      ]..sort((a, b) => b.compareTo(a));
+                                      ]..remove(days);
                                     }
-                                  } else if (_reminderOffsetsDays.length > 1) {
-                                    _reminderOffsetsDays = [
-                                      ..._reminderOffsetsDays,
-                                    ]..remove(days);
-                                  }
-                                  _dirty = true;
-                                });
-                              },
-                            ),
-                        ],
+                                    _dirty = true;
+                                  });
+                                },
+                              ),
+                          ],
+                        ),
+                      const SizedBox(height: 16),
+                      Text(
+                        l10n.sectionNotes,
+                        style: Theme.of(context).textTheme.titleMedium,
                       ),
-                    const SizedBox(height: 16),
-                    Text(
-                      l10n.sectionNotes,
-                      style: Theme.of(context).textTheme.titleMedium,
-                    ),
-                    const SizedBox(height: 8),
-                    TextFormField(
-                      controller: _notesController,
-                      decoration: InputDecoration(
-                        labelText: '${l10n.fieldNotes} (${l10n.optionalLabel})',
+                      const SizedBox(height: 8),
+                      TextFormField(
+                        controller: _notesController,
+                        decoration: InputDecoration(
+                          labelText:
+                              '${l10n.fieldNotes} (${l10n.optionalLabel})',
+                        ),
+                        maxLines: 3,
+                        onChanged: (_) => _markDirty(),
                       ),
-                      maxLines: 3,
-                      onChanged: (_) => _markDirty(),
-                    ),
-                    const SizedBox(height: 24),
-                    Text(
-                      l10n.sectionAttachments,
-                      style: Theme.of(context).textTheme.titleMedium,
-                    ),
-                    const SizedBox(height: 8),
-                    if (_existing != null)
-                      AttachmentSection(
-                        productId: _existing!.id,
-                        attachments: _existing!.attachments,
-                      )
-                    else
-                      Text(l10n.attachmentsAfterSave),
-                    const SizedBox(height: 24),
-                    FilledButton(
-                      onPressed: _saving ? null : _save,
-                      child: Text(
-                        _saving ? l10n.loadingLabel : l10n.saveAction,
+                      const SizedBox(height: 24),
+                      Text(
+                        l10n.sectionAttachments,
+                        style: Theme.of(context).textTheme.titleMedium,
                       ),
-                    ),
-                    const SizedBox(height: 32),
-                  ],
+                      const SizedBox(height: 8),
+                      if (_existing != null)
+                        AttachmentSection(
+                          productId: _existing!.id,
+                          attachments: _existing!.attachments,
+                        )
+                      else
+                        Text(l10n.attachmentsAfterSave),
+                      const SizedBox(height: 24),
+                      FilledButton(
+                        onPressed: _saving ? null : _save,
+                        child: Text(
+                          _saving ? l10n.loadingLabel : l10n.saveAction,
+                        ),
+                      ),
+                      const SizedBox(height: 32),
+                    ],
+                  ),
                 ),
-              ),
+        ),
       ),
     );
   }

@@ -69,6 +69,7 @@ abstract final class ReminderPlanner {
             id: ReminderIds.forProductOffset(product.id, offset),
             productId: product.id,
             productName: product.name,
+            categoryId: product.categoryId,
             fireAt: fireAt,
             daysBeforeExpiry: offset,
             title: copy.title,

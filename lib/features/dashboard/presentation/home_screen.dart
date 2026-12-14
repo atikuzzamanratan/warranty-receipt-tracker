@@ -4,10 +4,13 @@ import 'package:intl/intl.dart';
 
 import '../../../app/app_scope.dart';
 import '../../../app/router/app_router.dart';
+import '../../../core/ui/screen_insets.dart';
 import '../../../l10n/app_localizations.dart';
+import '../../monetization/presentation/banner_ad_slot.dart';
 import '../../products/application/products_controller.dart';
 import '../../products/domain/product.dart';
 import '../../products/presentation/product_list_tile.dart';
+import '../../products/presentation/products_filter_request.dart';
 import '../../warranties/domain/calendar_date.dart';
 import '../../warranties/domain/warranty_calculator.dart';
 import '../../warranties/domain/warranty_status.dart';
@@ -19,13 +22,25 @@ class HomeScreen extends StatefulWidget {
   State<HomeScreen> createState() => _HomeScreenState();
 }
 
-class _HomeScreenState extends State<HomeScreen> {
+class _HomeScreenState extends State<HomeScreen> with RouteAware {
   ProductsController? _controller;
   late Future<_DashboardData> _future;
+  int _loadToken = 0;
+  ModalRoute<void>? _route;
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
+    final route = ModalRoute.of(context);
+    if (route != _route) {
+      if (_route != null) {
+        appRouteObserver.unsubscribe(this);
+      }
+      _route = route;
+      if (route is PageRoute) {
+        appRouteObserver.subscribe(this, route);
+      }
+    }
     final controller = AppScope.of(context).products;
     if (!identical(_controller, controller)) {
       _controller?.removeListener(_onProductsChanged);
@@ -37,18 +52,30 @@ class _HomeScreenState extends State<HomeScreen> {
 
   @override
   void dispose() {
+    if (_route != null) {
+      appRouteObserver.unsubscribe(this);
+    }
     _controller?.removeListener(_onProductsChanged);
     super.dispose();
   }
 
+  @override
+  void didPopNext() {
+    _onProductsChanged();
+  }
+
   void _onProductsChanged() {
     if (!mounted) return;
-    setState(() => _future = _load());
+    setState(() {
+      _loadToken++;
+      _future = _load();
+    });
   }
 
   Future<_DashboardData> _load() async {
     final expiringSoonDays = AppScope.of(context).settings.expiringSoonDays;
     final items = await _controller!.listProducts();
+    final archived = await _controller!.listProducts(archivedOnly: true);
     final today = CalendarDate.today();
     var active = 0;
     var expiring = 0;
@@ -90,8 +117,18 @@ class _HomeScreenState extends State<HomeScreen> {
       active: active,
       expiring: expiring,
       expired: expired,
+      archived: archived.length,
       upcoming: upcoming.take(5).toList(growable: false),
     );
+  }
+
+  void _openProducts({WarrantyStatus? status}) {
+    ProductsFilterRequest.request(status);
+    context.go(AppRoutes.products);
+  }
+
+  void _openArchive() {
+    context.push(AppRoutes.archive);
   }
 
   @override
@@ -100,7 +137,9 @@ class _HomeScreenState extends State<HomeScreen> {
 
     return Scaffold(
       appBar: AppBar(title: Text(l10n.appTitle)),
+      bottomNavigationBar: const BannerAdSlot(),
       body: FutureBuilder<_DashboardData>(
+        key: ValueKey(_loadToken),
         future: _future,
         builder: (context, snapshot) {
           if (snapshot.connectionState == ConnectionState.waiting &&
@@ -127,9 +166,14 @@ class _HomeScreenState extends State<HomeScreen> {
           }
 
           final data = snapshot.data!;
-          if (data.total == 0) {
+          if (data.total == 0 && data.archived == 0) {
             return ListView(
-              padding: const EdgeInsets.all(24),
+              padding: ScreenInsets.scroll(
+                context: context,
+                horizontal: 24,
+                top: 24,
+                bottom: 24,
+              ),
               children: [
                 const SizedBox(height: 48),
                 Text(
@@ -152,46 +196,68 @@ class _HomeScreenState extends State<HomeScreen> {
           }
 
           return ListView(
-            padding: const EdgeInsets.all(16),
+            padding: ScreenInsets.scroll(context: context),
             children: [
               Wrap(
                 spacing: 8,
                 runSpacing: 8,
                 children: [
-                  _SummaryCard(label: l10n.homeSummaryTotal, value: data.total),
+                  _SummaryCard(
+                    label: l10n.homeSummaryTotal,
+                    value: data.total,
+                    tone: _SummaryTone.total,
+                    onTap: () => _openProducts(),
+                  ),
                   _SummaryCard(
                     label: l10n.homeSummaryActive,
                     value: data.active,
+                    tone: _SummaryTone.active,
+                    onTap: () =>
+                        _openProducts(status: WarrantyStatus.active),
                   ),
                   _SummaryCard(
                     label: l10n.homeSummaryExpiring,
                     value: data.expiring,
+                    tone: _SummaryTone.expiring,
+                    onTap: () =>
+                        _openProducts(status: WarrantyStatus.expiringSoon),
                   ),
                   _SummaryCard(
                     label: l10n.homeSummaryExpired,
                     value: data.expired,
+                    tone: _SummaryTone.expired,
+                    onTap: () =>
+                        _openProducts(status: WarrantyStatus.expired),
+                  ),
+                  _SummaryCard(
+                    label: l10n.homeSummaryArchived,
+                    value: data.archived,
+                    tone: _SummaryTone.archived,
+                    onTap: _openArchive,
                   ),
                 ],
               ),
-              const SizedBox(height: 24),
-              Text(
-                l10n.homeUpcomingTitle,
-                style: Theme.of(context).textTheme.titleMedium,
-              ),
-              const SizedBox(height: 8),
-              if (data.upcoming.isEmpty)
-                Text(l10n.homeUpcomingEmpty)
-              else
-                ...data.upcoming.map(
-                  (product) => ProductListTile(
-                    product: product,
-                    expiringSoonDays: AppScope.of(context)
-                        .settings
-                        .expiringSoonDays,
-                    onTap: () =>
-                        context.push(AppRoutes.productDetails(product.id)),
-                  ),
+              if (data.total > 0) ...[
+                const SizedBox(height: 24),
+                Text(
+                  l10n.homeUpcomingTitle,
+                  style: Theme.of(context).textTheme.titleMedium,
                 ),
+                const SizedBox(height: 8),
+                if (data.upcoming.isEmpty)
+                  Text(l10n.homeUpcomingEmpty)
+                else
+                  ...data.upcoming.map(
+                    (product) => ProductListTile(
+                      product: product,
+                      expiringSoonDays: AppScope.of(
+                        context,
+                      ).settings.expiringSoonDays,
+                      onTap: () =>
+                          context.push(AppRoutes.productDetails(product.id)),
+                    ),
+                  ),
+              ],
               const SizedBox(height: 16),
               FilledButton.icon(
                 onPressed: () => context.push(AppRoutes.productNew),
@@ -212,6 +278,7 @@ class _DashboardData {
     required this.active,
     required this.expiring,
     required this.expired,
+    required this.archived,
     required this.upcoming,
   });
 
@@ -219,43 +286,109 @@ class _DashboardData {
   final int active;
   final int expiring;
   final int expired;
+  final int archived;
   final List<Product> upcoming;
 }
 
+enum _SummaryTone { total, active, expiring, expired, archived }
+
 class _SummaryCard extends StatelessWidget {
-  const _SummaryCard({required this.label, required this.value});
+  const _SummaryCard({
+    required this.label,
+    required this.value,
+    required this.tone,
+    required this.onTap,
+  });
 
   final String label;
   final int value;
+  final _SummaryTone tone;
+  final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final colors = _toneColors(tone, isDark: isDark);
     return SizedBox(
       width: 150,
-      child: DecoratedBox(
-        decoration: BoxDecoration(
+      child: Material(
+        color: colors.background,
+        shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: scheme.outlineVariant),
-          color: scheme.surfaceContainerLowest,
+          side: BorderSide(color: colors.border),
         ),
-        child: Padding(
-          padding: const EdgeInsets.all(12),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(label, style: Theme.of(context).textTheme.labelLarge),
-              const SizedBox(height: 4),
-              Text(
-                NumberFormat.decimalPattern(
-                  Localizations.localeOf(context).toString(),
-                ).format(value),
-                style: Theme.of(context).textTheme.headlineSmall,
-              ),
-            ],
+        child: InkWell(
+          borderRadius: BorderRadius.circular(12),
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.all(12),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  label,
+                  style: Theme.of(context).textTheme.labelLarge?.copyWith(
+                    color: colors.foreground,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  NumberFormat.decimalPattern(
+                    Localizations.localeOf(context).toString(),
+                  ).format(value),
+                  style: Theme.of(context).textTheme.headlineSmall?.copyWith(
+                    color: colors.foreground,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
       ),
     );
   }
+}
+
+({Color background, Color border, Color foreground}) _toneColors(
+  _SummaryTone tone, {
+  required bool isDark,
+}) {
+  return switch (tone) {
+    _SummaryTone.total => (
+      background: isDark
+          ? const Color(0xFF1A3A45)
+          : const Color(0xFFE3F2FD),
+      border: isDark ? const Color(0xFF4FC3F7) : const Color(0xFF90CAF9),
+      foreground: isDark ? const Color(0xFF81D4FA) : const Color(0xFF1565C0),
+    ),
+    _SummaryTone.active => (
+      background: isDark
+          ? const Color(0xFF1B3D2F)
+          : const Color(0xFFE8F5E9),
+      border: isDark ? const Color(0xFF81C784) : const Color(0xFFA5D6A7),
+      foreground: isDark ? const Color(0xFFA5D6A7) : const Color(0xFF2E7D32),
+    ),
+    _SummaryTone.expiring => (
+      background: isDark
+          ? const Color(0xFF3E3420)
+          : const Color(0xFFFFF8E1),
+      border: isDark ? const Color(0xFFFFD54F) : const Color(0xFFFFE082),
+      foreground: isDark ? const Color(0xFFFFD54F) : const Color(0xFFF9A825),
+    ),
+    _SummaryTone.expired => (
+      background: isDark
+          ? const Color(0xFF3E2222)
+          : const Color(0xFFFFEBEE),
+      border: isDark ? const Color(0xFFFF8A80) : const Color(0xFFEF9A9A),
+      foreground: isDark ? const Color(0xFFFF8A80) : const Color(0xFFC62828),
+    ),
+    _SummaryTone.archived => (
+      background: isDark
+          ? const Color(0xFF2A2A2A)
+          : const Color(0xFFF5F5F5),
+      border: isDark ? const Color(0xFF9E9E9E) : const Color(0xFFBDBDBD),
+      foreground: isDark ? const Color(0xFFBDBDBD) : const Color(0xFF616161),
+    ),
+  };
 }

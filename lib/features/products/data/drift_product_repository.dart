@@ -95,22 +95,33 @@ class DriftProductRepository implements ProductRepository {
     String? categoryId,
     String? searchQuery,
     bool includeAttachments = false,
+    bool archivedOnly = false,
   }) async {
     final query = _db.select(_db.products);
+
+    if (archivedOnly) {
+      query.where((t) => t.archivedAt.isNotNull());
+    } else {
+      query.where((t) => t.archivedAt.isNull());
+    }
 
     if (categoryId != null) {
       query.where((t) => t.categoryId.equals(categoryId));
     }
 
-    switch (sort) {
-      case ProductSort.updatedAtDesc:
-        query.orderBy([(t) => OrderingTerm.desc(t.updatedAt)]);
-      case ProductSort.nameAsc:
-        query.orderBy([(t) => OrderingTerm.asc(t.name)]);
-      case ProductSort.purchaseDateDesc:
-        query.orderBy([(t) => OrderingTerm.desc(t.purchaseDate)]);
-      case ProductSort.expiryDateAsc:
-        query.orderBy([(t) => OrderingTerm.asc(t.warrantyExpiryDate)]);
+    if (archivedOnly) {
+      query.orderBy([(t) => OrderingTerm.desc(t.archivedAt)]);
+    } else {
+      switch (sort) {
+        case ProductSort.updatedAtDesc:
+          query.orderBy([(t) => OrderingTerm.desc(t.updatedAt)]);
+        case ProductSort.nameAsc:
+          query.orderBy([(t) => OrderingTerm.asc(t.name)]);
+        case ProductSort.purchaseDateDesc:
+          query.orderBy([(t) => OrderingTerm.desc(t.purchaseDate)]);
+        case ProductSort.expiryDateAsc:
+          query.orderBy([(t) => OrderingTerm.asc(t.warrantyExpiryDate)]);
+      }
     }
 
     final rows = await query.get();
@@ -191,7 +202,49 @@ class DriftProductRepository implements ProductRepository {
   }
 
   @override
-  Future<List<String>> deleteProduct(String id) {
+  Future<void> archiveProduct(String id) async {
+    final existing = await getProduct(id, includeAttachments: false);
+    if (existing == null) {
+      throw StateError('Product not found: $id');
+    }
+    if (existing.isArchived) return;
+
+    final now = DateTime.now().toUtc();
+    final updated =
+        await (_db.update(_db.products)..where((t) => t.id.equals(id))).write(
+          ProductsCompanion(
+            archivedAt: Value(now),
+            updatedAt: Value(now),
+          ),
+        );
+    if (updated == 0) {
+      throw StateError('Product not found: $id');
+    }
+  }
+
+  @override
+  Future<void> restoreProduct(String id) async {
+    final existing = await getProduct(id, includeAttachments: false);
+    if (existing == null) {
+      throw StateError('Product not found: $id');
+    }
+    if (!existing.isArchived) return;
+
+    final now = DateTime.now().toUtc();
+    final updated =
+        await (_db.update(_db.products)..where((t) => t.id.equals(id))).write(
+          ProductsCompanion(
+            archivedAt: const Value(null),
+            updatedAt: Value(now),
+          ),
+        );
+    if (updated == 0) {
+      throw StateError('Product not found: $id');
+    }
+  }
+
+  @override
+  Future<List<String>> permanentlyDeleteProduct(String id) {
     return _db.transaction(() async {
       final existing = await getProduct(id, includeAttachments: false);
       if (existing == null) {

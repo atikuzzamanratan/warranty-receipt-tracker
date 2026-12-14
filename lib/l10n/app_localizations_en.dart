@@ -47,6 +47,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get homeSummaryExpired => 'Already ended';
 
   @override
+  String get homeSummaryArchived => 'Archived';
+
+  @override
   String get homeUpcomingTitle => 'Coming up soon';
 
   @override
@@ -126,6 +129,130 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get remindersFilterAll => 'All';
+
+  @override
+  String get remindersFilterSoon => 'Next 7 days';
+
+  @override
+  String get remindersFilterMonth => 'Next 30 days';
+
+  @override
+  String get remindersFilterLater => 'Later';
+
+  @override
+  String get remindersSectionThisWeek => 'This week';
+
+  @override
+  String get remindersSectionThisMonth => 'Later this month';
+
+  @override
+  String get remindersSectionFurther => 'Further out';
+
+  @override
+  String get remindersFilterEmpty => 'Nothing in this filter. Try All.';
+
+  @override
+  String get remindersFireAtLabel => 'Reminder time';
+
+  @override
+  String remindersOffsetBadge(int days) {
+    return '${days}d before end';
+  }
+
+  @override
+  String get archiveTitle => 'Archive';
+
+  @override
+  String get archiveEmpty => 'No archived items. Deleted items show up here.';
+
+  @override
+  String get archiveRestoreAction => 'Restore';
+
+  @override
+  String get archiveDeleteForeverAction => 'Delete forever';
+
+  @override
+  String get archiveDeleteForeverTitle => 'Delete forever?';
+
+  @override
+  String get archiveDeleteForeverBody =>
+      'This permanently removes the item and its photos from this phone. You can’t undo this.';
+
+  @override
+  String get archiveRestored => 'Restored to My stuff';
+
+  @override
+  String get archiveDeletedForever => 'Deleted forever';
+
+  @override
+  String get settingsArchive => 'Archive';
+
+  @override
+  String get settingsArchiveSubtitle => 'Restore or permanently delete items';
+
+  @override
+  String get settingsSectionBackup => 'Backup';
+
+  @override
+  String get settingsBackupExport => 'Export backup';
+
+  @override
+  String get settingsBackupExportSubtitle =>
+      'Save a copy of your items and photos';
+
+  @override
+  String get settingsBackupImport => 'Restore backup';
+
+  @override
+  String get settingsBackupImportSubtitle =>
+      'Merge or replace data from a backup file';
+
+  @override
+  String get backupExportConfirmTitle => 'Export backup?';
+
+  @override
+  String get backupExportConfirmBody =>
+      'The file may include purchase details, shop contacts, and receipt photos. Only share it with people you trust. Nothing is uploaded automatically.';
+
+  @override
+  String get backupExportAction => 'Export';
+
+  @override
+  String get backupExportSuccess => 'Backup ready to share or save';
+
+  @override
+  String get backupImportConfirmTitle => 'Restore backup?';
+
+  @override
+  String get backupImportConfirmBody =>
+      'Choose how to apply the backup. Replace removes current items first. Merge keeps yours and adds or updates from the file.';
+
+  @override
+  String get backupImportMerge => 'Merge';
+
+  @override
+  String get backupImportReplace => 'Replace all';
+
+  @override
+  String backupImportSuccess(int count) {
+    return 'Restored $count items';
+  }
+
+  @override
+  String get backupImportUnsupported => 'This backup file isn’t supported.';
+
+  @override
+  String get backupImportCorrupt =>
+      'That backup file looks damaged or incomplete.';
+
+  @override
+  String get shareProductAction => 'Share';
+
+  @override
+  String get shareProductFooter => 'Shared from Warranty Keeper';
+
+  @override
   String get notificationTitle => 'Warranty ending soon';
 
   @override
@@ -154,6 +281,28 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get settingsSectionAbout => 'About';
+
+  @override
+  String get settingsSectionPro => 'Pro';
+
+  @override
+  String get settingsProTitle => 'Warranty Keeper Pro';
+
+  @override
+  String get settingsProStatusFree => 'Free plan';
+
+  @override
+  String get settingsProStatusPro => 'Pro is on';
+
+  @override
+  String get settingsProBuy => 'Get Pro';
+
+  @override
+  String get settingsProRestore => 'Restore purchase';
+
+  @override
+  String get settingsProPriceUnknown =>
+      'Price shown by Google Play when available';
 
   @override
   String get settingsCurrency => 'Default currency';
@@ -198,7 +347,40 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get privacyBody =>
-      'Warranty Keeper keeps your purchase records, notes, and receipt photos on this phone only. There is no account and no cloud sync in this version.\n\nWe ask for camera access only when you take a photo, and notification access only so we can nudge you before a warranty end date you saved.\n\nAds or in-app purchase may be added later. If that happens, those services may collect data under their own policies, and this screen will be updated.\n\nYou can delete an item anytime to remove its details and photos from this app.';
+      'Warranty Keeper keeps your purchase records, notes, and receipt photos on this phone only. There is no account and no cloud sync in this version.\n\nWe ask for camera access only when you take a photo, and notification access only so we can nudge you before a warranty end date you saved.\n\nOn the free plan, Google Mobile Ads may show a banner on some list screens. Optional Pro uses Google Play Billing. Those Google services may collect data under their own policies.\n\nYou can delete an item anytime to remove its details and photos from this app.';
+
+  @override
+  String get proUpgradeTitle => 'Free plan limit';
+
+  @override
+  String proLimitProducts(int limit) {
+    return 'Free plan can save up to $limit items. Get Pro for unlimited items and no banner ads.';
+  }
+
+  @override
+  String proLimitAttachments(int limit) {
+    return 'Free plan allows up to $limit photos per item. Get Pro for more.';
+  }
+
+  @override
+  String get proGoToSettings => 'Open Pro settings';
+
+  @override
+  String get proBillingUnavailable =>
+      'Billing isn’t available on this device right now. Your items still work offline.';
+
+  @override
+  String get proProductUnavailable =>
+      'Pro isn’t set up in Google Play yet. Try Restore later, or keep using the free plan.';
+
+  @override
+  String get proPurchaseFailed => 'Purchase didn’t finish. Please try again.';
+
+  @override
+  String get proRestoreSuccess => 'Pro purchase restored.';
+
+  @override
+  String get proRestoreNone => 'No Pro purchase found for this Google account.';
 
   @override
   String get aboutTitle => 'About';
@@ -236,11 +418,14 @@ class AppLocalizationsEn extends AppLocalizations {
   String get errorGeneric => 'Something went wrong. Please try again.';
 
   @override
-  String get deleteProductTitle => 'Delete this item?';
+  String get deleteProductTitle => 'Move to archive?';
 
   @override
   String get deleteProductBody =>
-      'This removes the item and its photos from this phone.';
+      'The item leaves My stuff and goes to Archive. You can restore it later or delete it forever from Settings → Archive.';
+
+  @override
+  String get archiveAction => 'Move to archive';
 
   @override
   String get unsavedChangesTitle => 'Leave without saving?';
@@ -258,7 +443,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get productSaved => 'Saved';
 
   @override
-  String get productDeleted => 'Deleted';
+  String get productDeleted => 'Moved to archive';
 
   @override
   String get sectionProductInfo => 'About the item';

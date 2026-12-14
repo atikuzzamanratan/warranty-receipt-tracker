@@ -17,13 +17,20 @@ abstract class ProductRepository {
     String? categoryId,
     String? searchQuery,
     bool includeAttachments = false,
+    bool archivedOnly = false,
   });
 
   Future<Product> updateProduct(Product product);
 
-  /// Deletes the product and attachment rows. Returns relative paths so callers
-  /// can delete app-private files (Phase 5).
-  Future<List<String>> deleteProduct(String id);
+  /// Soft-deletes: marks the product archived. Files stay until permanent delete.
+  Future<void> archiveProduct(String id);
+
+  /// Restores an archived product back to My stuff.
+  Future<void> restoreProduct(String id);
+
+  /// Permanently deletes the product and attachment rows. Returns relative paths
+  /// so callers can delete app-private files.
+  Future<List<String>> permanentlyDeleteProduct(String id);
 
   Future<Attachment> addAttachment(String productId, NewAttachment input);
 
