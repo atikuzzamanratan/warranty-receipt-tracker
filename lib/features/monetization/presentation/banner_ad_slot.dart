@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
@@ -5,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:google_mobile_ads/google_mobile_ads.dart';
 
 import '../../../app/app_scope.dart';
+import '../../../core/monetization/ads_bootstrap.dart';
 import '../../../core/monetization/entitlement_service.dart';
 import '../../../core/monetization/monetization_config.dart';
 
@@ -47,6 +49,8 @@ class _BannerAdHostState extends State<_BannerAdHost> {
   @override
   void initState() {
     super.initState();
+    AdsBootstrap.ready.addListener(_onAdsReady);
+    AdsBootstrap.start();
     _ensureLoaded();
   }
 
@@ -60,8 +64,18 @@ class _BannerAdHostState extends State<_BannerAdHost> {
     }
   }
 
+  void _onAdsReady() {
+    if (AdsBootstrap.ready.value) {
+      _ensureLoaded();
+    }
+  }
+
   void _ensureLoaded() {
     if (_ad != null || _loading || kIsWeb || !Platform.isAndroid) return;
+    if (!AdsBootstrap.ready.value) {
+      // AdMob still warming up after launch — retry when ready.
+      return;
+    }
     _loading = true;
     final ad = BannerAd(
       size: AdSize.banner,
@@ -103,6 +117,7 @@ class _BannerAdHostState extends State<_BannerAdHost> {
 
   @override
   void dispose() {
+    AdsBootstrap.ready.removeListener(_onAdsReady);
     _ad?.dispose();
     super.dispose();
   }

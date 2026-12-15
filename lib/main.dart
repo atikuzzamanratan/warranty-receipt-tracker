@@ -1,6 +1,7 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:google_mobile_ads/google_mobile_ads.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'app/app.dart';
@@ -14,7 +15,9 @@ import 'core/settings/app_settings_store.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  await SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
+
+  // Non-blocking chrome — never await SDKs (AdMob / billing / tz) here.
+  unawaited(SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge));
   SystemChrome.setSystemUIOverlayStyle(
     const SystemUiOverlayStyle(
       statusBarColor: Colors.transparent,
@@ -22,11 +25,7 @@ Future<void> main() async {
     ),
   );
 
-  // Ads must not block launch — failures are ignored.
-  try {
-    await MobileAds.instance.initialize();
-  } catch (_) {}
-
+  // Only prefs are needed before first paint (theme / locale).
   final prefs = await SharedPreferences.getInstance();
   final database = AppDatabase();
   final settings = AppSettingsStore(prefs);

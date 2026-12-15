@@ -43,10 +43,18 @@ class EntitlementService extends ChangeNotifier {
   BillingProduct? get proProduct => _proProduct;
   String? get priceLabel => _proProduct?.priceLabel;
 
+  /// Starts billing quietly. Cached Pro status is available immediately;
+  /// Play queries / restore run in the background so launch stays fast.
   Future<void> initialize() async {
     if (_initialized) return;
     _initialized = true;
     _purchaseSub = _billing.purchaseUpdates.listen(_onPurchases);
+    // Paint with cached entitlement first.
+    notifyListeners();
+    unawaited(_refreshFromStore());
+  }
+
+  Future<void> _refreshFromStore() async {
     try {
       _billingAvailable = await _billing.isAvailable();
       if (_billingAvailable) {

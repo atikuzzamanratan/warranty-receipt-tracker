@@ -1,8 +1,11 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:go_router/go_router.dart';
 
 import '../core/database/app_database.dart';
+import '../core/monetization/ads_bootstrap.dart';
 import '../core/monetization/entitlement_service.dart';
 import '../core/notifications/reminder_coordinator.dart';
 import '../core/settings/app_settings_store.dart';
@@ -72,15 +75,36 @@ class _WarrantyKeeperAppState extends State<WarrantyKeeperApp>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    WidgetsBinding.instance.addPostFrameCallback((_) async {
-      try {
-        await _entitlements?.initialize();
-      } catch (_) {}
-      await _syncReminderConfig();
+    // After first paint: billing cache is already usable; heavy work is deferred.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      unawaited(_bootstrapAfterFirstFrame());
     });
   }
 
-  Future<void> _syncReminderConfig() async {
+  Future<void> _bootstrapAfterFirstFrame() async {
+    // Cached Pro flag paints immediately; Play / AdMob / tz stay off the open path.
+    try {
+      await _entitlements?.initialize();
+    } catch (_) {}
+
+    _applyReminderCopyAndTime();
+
+    // Let Home finish its first DB paint before heavy plugins wake up.
+    await Future<void>.delayed(const Duration(milliseconds: 400));
+    if (!mounted) return;
+    AdsBootstrap.start();
+
+    await Future<void>.delayed(const Duration(milliseconds: 800));
+    if (!mounted) return;
+    try {
+      await _reminders?.initialize();
+      await _products.reconcileReminders();
+    } catch (_) {
+      // Offline / plugin failures must not block the app.
+    }
+  }
+
+  void _applyReminderCopyAndTime() {
     if (!mounted) return;
     final locale =
         widget.settings.localeOverride ??
@@ -101,6 +125,11 @@ class _WarrantyKeeperAppState extends State<WarrantyKeeperApp>
       hour: widget.settings.reminderHour,
       minute: widget.settings.reminderMinute,
     );
+  }
+
+  Future<void> _syncReminderConfig() async {
+    if (!mounted) return;
+    _applyReminderCopyAndTime();
     try {
       await _reminders?.initialize();
       await _products.reconcileReminders();

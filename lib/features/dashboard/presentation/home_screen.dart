@@ -82,8 +82,12 @@ class _HomeScreenState extends State<HomeScreen> with RouteAware {
 
   Future<_DashboardData> _load() async {
     final expiringSoonDays = AppScope.of(context).settings.expiringSoonDays;
-    final items = await _controller!.listProducts();
-    final archived = await _controller!.listProducts(archivedOnly: true);
+    final results = await Future.wait([
+      _controller!.listProducts(),
+      _controller!.listProducts(archivedOnly: true),
+    ]);
+    final items = results[0];
+    final archived = results[1];
     final today = CalendarDate.today();
     var active = 0;
     var expiring = 0;
